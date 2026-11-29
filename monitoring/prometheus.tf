@@ -582,6 +582,61 @@ resource "kubernetes_ingress_v1" "prometheus_admin_ingress_tls" {
   }
 }
 
+# The same gate for percent-encoded forms of the paths above (SME-922 review
+# round 1). Traefik v3 matches a router's path rule against the raw request
+# path, so `/-%2Fquit` or `/%2D%2Fquit` misses the Prefix paths above, lands
+# on the open catch-all, and Prometheus decodes it to `/-/quit`. An Ingress
+# path can't hold a regex, hence an IngressRoute: case-insensitive PathRegexp
+# on `-` or `%2d` and `/` or `%2f`. Same priority and the same middleware
+# chain as the Ingress it shadows on each host. Traefik 2.11 decodes the
+# path before matching, so there the Prefix Ingresses already catch these.
+locals {
+  prometheus_admin_path_rule = join(" || ", [
+    "PathRegexp(`(?i)^/(-|%2d)(/|%2f)`)",
+    "PathRegexp(`(?i)^/api(/|%2f)v1(/|%2f)(admin|write)`)",
+  ])
+  prometheus_admin_routes = {
+    "prometheus-admin-encoded" = {
+      host        = "prometheus.${var.domain}"
+      middlewares = [local.prometheus_admin_middleware]
+    }
+    "prometheus-admin-encoded-tls" = {
+      host = "prometheus.${var.tls_domain}"
+      middlewares = [
+        "cert-manager-redirect-https@kubernetescrd",
+        "cert-manager-hsts-headers@kubernetescrd",
+        local.prometheus_admin_middleware,
+      ]
+    }
+  }
+}
+
+resource "kubectl_manifest" "prometheus_admin_ingressroute" {
+  for_each   = local.prometheus_admin_routes
+  depends_on = [kubectl_manifest.prometheus_admin_auth_middleware]
+
+  yaml_body = yamlencode({
+    apiVersion = "traefik.io/v1alpha1"
+    kind       = "IngressRoute"
+    metadata = {
+      name      = each.key
+      namespace = kubernetes_namespace.monitoring.metadata.0.name
+    }
+    spec = {
+      routes = [{
+        kind        = "Rule"
+        match       = "Host(`${each.value.host}`) && (${local.prometheus_admin_path_rule})"
+        priority    = 100
+        middlewares = [for m in each.value.middlewares : { name = m }]
+        services = [{
+          name = kubernetes_service.prometheus.metadata.0.name
+          port = 9090
+        }]
+      }]
+    }
+  })
+}
+
 module "prometheus_dns" {
   source = "../pi-hole-service"
 
