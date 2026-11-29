@@ -480,6 +480,16 @@ resource "kubernetes_secret" "prometheus_admin_auth" {
   data = {
     users = var.prometheus_admin_basic_auth
   }
+
+  lifecycle {
+    precondition {
+      condition = alltrue([
+        for l in split("\n", trimspace(var.prometheus_admin_basic_auth)) :
+        can(regex("^[^:\\s]+:\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}$", l))
+      ])
+      error_message = "Set TF_VAR_prometheus_admin_basic_auth to bcrypt htpasswd line(s), e.g. the output of: htpasswd -nbB promadmin '<password>' (SME-922)."
+    }
+  }
 }
 
 # A Traefik Middleware (there is no BasicAuth kind). An Ingress names it

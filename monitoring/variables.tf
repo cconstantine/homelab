@@ -14,8 +14,9 @@ variable "strata_api_key" {
 # htpasswd line(s) for the BasicAuth on Prometheus's /-/, /api/v1/admin and
 # /api/v1/write ingress paths (SME-922), e.g. the output of
 #   htpasswd -nbB promadmin '<password>'
-# (bcrypt, $2y$). No default: an unset value fails the plan before anything
-# changes.
+# (bcrypt, $2y$). The root variable defaults to "" (for targeted plans that
+# skip this module); the Secret's precondition fails any plan of it whose
+# value isn't bcrypt htpasswd lines, before anything changes.
 variable "prometheus_admin_basic_auth" {
   type      = string
   sensitive = true
