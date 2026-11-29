@@ -257,11 +257,17 @@ resource "kubernetes_stateful_set" "prometheus" {
             "--storage.tsdb.path=/prometheus",
             "--web.console.libraries=/usr/share/prometheus/console_libraries",
             "--web.console.templates=/usr/share/prometheus/consoles",
-            "--web.enable-admin-api",
-            # /-/reload answers 403 without this, and the rules-sidecar below
-            # POSTs it on every rule change (SME-903). It also serves
-            # /-/quit on :9090 -- same trust boundary as --web.enable-admin-api
-            # above, LAN-only; the endpoint hardening is SME-922, not here.
+            # No --web.enable-admin-api (SME-922): nothing called
+            # /api/v1/admin/* in 365 days of prometheus_http_requests_total,
+            # so delete_series/snapshot/clean_tombstones stay off for
+            # everyone, in-cluster included.
+            #
+            # /-/reload answers 403 without --web.enable-lifecycle, and the
+            # rules-sidecar below POSTs it on every rule change (SME-903),
+            # over localhost -- never through the ingress. The flag also
+            # serves /-/quit on :9090; the ingress puts /-/, /api/v1/admin
+            # and /api/v1/write behind BasicAuth (prometheus_admin_ingress*
+            # below, SME-922).
             "--web.enable-lifecycle",
             "--enable-feature=promql-experimental-functions"
           ]
@@ -456,6 +462,195 @@ resource "kubernetes_ingress_v1" "prometheus_ingress_tls" {
       }
     }
   }
+}
+
+# SME-922: /-/ (quit, reload, healthy, ready), /api/v1/admin and
+# /api/v1/write need a password through either host. Everything else --
+# the UI and the read API every seat and On-call script uses -- stays on the
+# open catch-all ingresses above. The rules-sidecar reloads over localhost
+# and never enters Traefik, and Grafana reads the in-cluster Service, so
+# neither needs the credential.
+#
+# Traefik makes one router per Ingress path (Host && PathPrefix); priority
+# 100 puts these ahead of the host-only catch-alls. If the Middleware or its
+# Secret goes missing, Traefik drops these routers (and the IngressRoutes
+# below) and the paths fall back to the catch-all, open again (fail-open)
+# until a re-apply -- the admin API still refuses at the origin, its flag
+# being off: HTTP 500 {"error":"admin APIs disabled"}, not a 403.
+resource "kubernetes_secret" "prometheus_admin_auth" {
+  metadata {
+    name      = "prometheus-admin-auth"
+    namespace = kubernetes_namespace.monitoring.metadata.0.name
+  }
+
+  data = {
+    users = var.prometheus_admin_basic_auth
+  }
+
+  lifecycle {
+    precondition {
+      condition = alltrue([
+        for l in split("\n", trimspace(var.prometheus_admin_basic_auth)) :
+        can(regex("^[^:\\s]+:\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}$", l))
+      ])
+      error_message = "Set TF_VAR_prometheus_admin_basic_auth to bcrypt htpasswd line(s), e.g. the output of: htpasswd -nbB promadmin '<password>' (SME-922)."
+    }
+  }
+}
+
+# A Traefik Middleware (there is no BasicAuth kind). An Ingress names it
+# "<namespace>-<name>@kubernetescrd", like cert-manager-redirect-https.
+resource "kubectl_manifest" "prometheus_admin_auth_middleware" {
+  depends_on = [kubernetes_secret.prometheus_admin_auth]
+
+  yaml_body = yamlencode({
+    apiVersion = "traefik.io/v1alpha1"
+    kind       = "Middleware"
+    metadata = {
+      name      = "prometheus-admin-auth"
+      namespace = kubernetes_namespace.monitoring.metadata.0.name
+    }
+    spec = {
+      basicAuth = {
+        secret = kubernetes_secret.prometheus_admin_auth.metadata.0.name
+        realm  = "prometheus"
+      }
+    }
+  })
+}
+
+locals {
+  prometheus_admin_paths      = ["/-/", "/api/v1/admin", "/api/v1/write"]
+  prometheus_admin_middleware = "${kubernetes_namespace.monitoring.metadata.0.name}-prometheus-admin-auth@kubernetescrd"
+}
+
+resource "kubernetes_ingress_v1" "prometheus_admin_ingress" {
+  depends_on = [kubectl_manifest.prometheus_admin_auth_middleware]
+
+  metadata {
+    name      = "prometheus-admin-ingress"
+    namespace = kubernetes_namespace.monitoring.metadata.0.name
+    annotations = {
+      "traefik.ingress.kubernetes.io/router.middlewares" = local.prometheus_admin_middleware
+      "traefik.ingress.kubernetes.io/router.priority"    = "100"
+    }
+  }
+
+  spec {
+    rule {
+      host = "prometheus.${var.domain}"
+      http {
+        dynamic "path" {
+          for_each = local.prometheus_admin_paths
+          content {
+            path      = path.value
+            path_type = "Prefix"
+            backend {
+              service {
+                name = kubernetes_service.prometheus.metadata.0.name
+                port {
+                  number = 9090
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+# Same middlewares as prometheus_ingress_tls, then auth: plaintext still
+# 308-redirects to https before any credential is asked for.
+resource "kubernetes_ingress_v1" "prometheus_admin_ingress_tls" {
+  depends_on = [kubectl_manifest.prometheus_admin_auth_middleware]
+
+  metadata {
+    name      = "prometheus-admin-ingress-tls"
+    namespace = kubernetes_namespace.monitoring.metadata.0.name
+    annotations = {
+      "traefik.ingress.kubernetes.io/router.middlewares" = "cert-manager-redirect-https@kubernetescrd,cert-manager-hsts-headers@kubernetescrd,${local.prometheus_admin_middleware}"
+      "traefik.ingress.kubernetes.io/router.priority"    = "100"
+    }
+  }
+
+  spec {
+    rule {
+      host = "prometheus.${var.tls_domain}"
+      http {
+        dynamic "path" {
+          for_each = local.prometheus_admin_paths
+          content {
+            path      = path.value
+            path_type = "Prefix"
+            backend {
+              service {
+                name = kubernetes_service.prometheus.metadata.0.name
+                port {
+                  number = 9090
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+# The same gate for percent-encoded forms of the paths above (SME-922 review
+# round 1). Traefik v3 matches a router's path rule against the raw request
+# path, so `/-%2Fquit` or `/%2D%2Fquit` misses the Prefix paths above, lands
+# on the open catch-all, and Prometheus decodes it to `/-/quit`. An Ingress
+# path can't hold a regex, hence an IngressRoute: case-insensitive PathRegexp
+# on `-` or `%2d` and `/` or `%2f`. Same priority and the same middleware
+# chain as the Ingress it shadows on each host. Traefik 2.11 decodes the
+# path before matching, so there the Prefix Ingresses already catch these.
+locals {
+  prometheus_admin_path_rule = join(" || ", [
+    "PathRegexp(`(?i)^/(-|%2d)(/|%2f)`)",
+    "PathRegexp(`(?i)^/api(/|%2f)v1(/|%2f)(admin|write)`)",
+  ])
+  prometheus_admin_routes = {
+    "prometheus-admin-encoded" = {
+      host        = "prometheus.${var.domain}"
+      middlewares = [local.prometheus_admin_middleware]
+    }
+    "prometheus-admin-encoded-tls" = {
+      host = "prometheus.${var.tls_domain}"
+      middlewares = [
+        "cert-manager-redirect-https@kubernetescrd",
+        "cert-manager-hsts-headers@kubernetescrd",
+        local.prometheus_admin_middleware,
+      ]
+    }
+  }
+}
+
+resource "kubectl_manifest" "prometheus_admin_ingressroute" {
+  for_each   = local.prometheus_admin_routes
+  depends_on = [kubectl_manifest.prometheus_admin_auth_middleware]
+
+  yaml_body = yamlencode({
+    apiVersion = "traefik.io/v1alpha1"
+    kind       = "IngressRoute"
+    metadata = {
+      name      = each.key
+      namespace = kubernetes_namespace.monitoring.metadata.0.name
+    }
+    spec = {
+      routes = [{
+        kind        = "Rule"
+        match       = "Host(`${each.value.host}`) && (${local.prometheus_admin_path_rule})"
+        priority    = 100
+        middlewares = [for m in each.value.middlewares : { name = m }]
+        services = [{
+          name = kubernetes_service.prometheus.metadata.0.name
+          port = 9090
+        }]
+      }]
+    }
+  })
 }
 
 module "prometheus_dns" {
