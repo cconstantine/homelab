@@ -468,9 +468,10 @@ resource "kubernetes_ingress_v1" "prometheus_ingress_tls" {
 #
 # Traefik makes one router per Ingress path (Host && PathPrefix); priority
 # 100 puts these ahead of the host-only catch-alls. If the Middleware or its
-# Secret goes missing, Traefik drops these routers and the paths fall back
-# to the catch-all, open again (fail-open) until a re-apply -- the admin API
-# still answers 403 at the origin, its flag being off.
+# Secret goes missing, Traefik drops these routers (and the IngressRoutes
+# below) and the paths fall back to the catch-all, open again (fail-open)
+# until a re-apply -- the admin API still refuses at the origin, its flag
+# being off: HTTP 500 {"error":"admin APIs disabled"}, not a 403.
 resource "kubernetes_secret" "prometheus_admin_auth" {
   metadata {
     name      = "prometheus-admin-auth"
