@@ -28,5 +28,50 @@ storage:
     local:
       path: /var/tempo/blocks
 
+# Span metrics (SME-905): the metrics-generator turns spans into the
+# traces_spanmetrics_* histograms and remote-writes them into Prometheus
+# (which runs --web.enable-remote-write-receiver for this, prometheus.tf).
+# Dimensions are Tempo's defaults: service, span_name, span_kind and
+# status_code -- one series set per span name, never per conversation.
+metrics_generator:
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    # On the tempo-data PVC: the generator's remote-write WAL survives a
+    # restart, so samples not yet sent are re-sent. The registry itself is
+    # in memory: a restart starts every series from zero (a counter reset,
+    # which rate() handles), refilled only as new spans arrive.
+    path: /var/tempo/metrics-generator
+    remote_write:
+      - url: http://prometheus.monitoring.svc.cluster.local:9090/api/v1/write
+  processor:
+    span_metrics:
+      # smelt names its HTTP `request` span "{METHOD} {path}" with the raw
+      # path, so it is one span name per conversation id -- unbounded. Drop
+      # every span that carries url.path until smelt templates that name
+      # (SME-906). The key is a TraceQL identifier and MUST be scoped
+      # (`span.url.path`): a bare `url.path` fails as unknown scope `url`,
+      # and only lazily, on the first span, while tempo stays /ready and
+      # produces nothing (probed on 3.1.0, SME-905). Check
+      # tempo_metrics_generator_spans_discarded_total{reason="span_metrics_filtered"}.
+      filter_policies:
+        - exclude:
+            match_type: regex
+            attributes:
+              - key: span.url.path
+                value: ".*"
+
+overrides:
+  defaults:
+    metrics_generator:
+      processors: [span-metrics]
+      # A cap on the generator's series, should a new high-cardinality span
+      # name slip past the filter above. Two span names make 38 series
+      # (probed); past the cap new series are dropped, counted in
+      # tempo_metrics_generator_registry_series_limited_total (probed on
+      # 3.1.0, SME-905).
+      max_active_series: 5000
+
 usage_report:
   reporting_enabled: false
