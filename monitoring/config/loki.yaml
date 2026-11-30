@@ -45,5 +45,26 @@ compactor:
 pattern_ingester:
   enabled: true
 
+# Log alerts (SME-905): the ruler evaluates LogQL rules and sends what fires
+# to Alertmanager (alertmanager.tf). Rule files come from ConfigMaps labelled
+# loki_rule=1 in smelt-park, written by the loki-rules-sidecar (loki.tf) into
+# the local store, laid out flat as <directory>/<tenant>/<file>: with
+# auth_enabled false the one tenant is `fake`, so the sidecar writes to
+# /var/loki/rules/fake -- turning auth on means changing that FOLDER too.
+# Every file there is parsed as a rule file (no extension filter); one bad
+# file fails that tenant's sync and the last good rule set keeps running
+# (probed on 3.7.10) -- watch loki_ruler_config_last_reload_successful.
+ruler:
+  # Off explicitly -- the default is true (`-ruler.enable-api`, 3.7.10): no
+  # HTTP surface writes or lists rules (/loki/api/v1/rules 404s); sync and
+  # evaluation still run, and the checks read the loki_ruler_* metrics.
+  enable_api: false
+  rule_path: /var/loki/rules-state
+  storage:
+    type: local
+    local:
+      directory: /var/loki/rules
+  alertmanager_url: http://alertmanager.monitoring.svc.cluster.local:9093
+
 analytics:
   reporting_enabled: false

@@ -11,6 +11,51 @@ resource "kubernetes_config_map" "loki" {
   }
 }
 
+resource "kubernetes_service_account" "loki" {
+  metadata {
+    name      = "loki-service-account"
+    namespace = kubernetes_namespace.monitoring.metadata.0.name
+  }
+}
+
+# The loki-rules-sidecar container (below) reads log-rule ConfigMaps from
+# smelt-park through the API -- a ConfigMap must be in the pod's own namespace
+# to be mounted, and smelt-park's are not -- so the loki service account needs
+# get/list/watch on configmaps there (SME-905, the same grant as prometheus.tf's
+# prometheus_rules_smelt_park, SME-903). Namespaced Role, not a ClusterRole:
+# smelt-park's RBAC stays in smelt-park. smelt-park is managed outside this
+# module, so it's named by string (same as smelt-volume-mover.tf). Applied by
+# the user's admin kubeconfig, like everything here.
+resource "kubernetes_role" "loki_rules_smelt_park" {
+  metadata {
+    name      = "loki-rules-smelt-park"
+    namespace = "smelt-park"
+  }
+
+  rule {
+    api_groups = [""]
+    resources  = ["configmaps"]
+    verbs      = ["get", "list", "watch"]
+  }
+}
+
+resource "kubernetes_role_binding" "loki_rules_smelt_park" {
+  metadata {
+    name      = "loki-rules-smelt-park"
+    namespace = "smelt-park"
+  }
+  role_ref {
+    api_group = "rbac.authorization.k8s.io"
+    kind      = "Role"
+    name      = kubernetes_role.loki_rules_smelt_park.metadata.0.name
+  }
+  subject {
+    kind      = "ServiceAccount"
+    name      = kubernetes_service_account.loki.metadata.0.name
+    namespace = kubernetes_namespace.monitoring.metadata.0.name
+  }
+}
+
 resource "kubernetes_deployment" "loki" {
   wait_for_rollout = false
   metadata {
@@ -38,6 +83,8 @@ resource "kubernetes_deployment" "loki" {
         }
       }
       spec {
+        service_account_name = kubernetes_service_account.loki.metadata.0.name
+
         node_selector = {
           "kubernetes.io/hostname" = "homelab"
         }
@@ -93,8 +140,96 @@ resource "kubernetes_deployment" "loki" {
             name       = "loki-data"
             mount_path = "/var/loki"
           }
+          # Nested under loki-data above -- kubelet mounts parents before
+          # children, so the two coexist. The ruler's local store
+          # (config/loki.yaml ruler.storage.local.directory).
+          volume_mount {
+            name       = "loki-rules"
+            mount_path = "/var/loki/rules"
+          }
         }
 
+        # kiwigrid k8s-sidecar, as prometheus.tf's rules-sidecar (SME-903):
+        # watches ConfigMaps labelled loki_rule=1 in smelt-park and writes each
+        # data key as a file named after the key, removing it on DELETED. On
+        # start it does an initial LIST sync before watching, so a fresh pod
+        # (and its fresh emptyDir) converges from the API. FOLDER ends in
+        # /fake, the one tenant while auth_enabled is false (config/loki.yaml);
+        # the local store reads <directory>/<tenant>/<file> and skips
+        # subdirectories. No REQ_URL: the ruler re-reads the directory on its
+        # own poll (60 s), so there is nothing to reload. Runs as uid 65534;
+        # the files it writes are world-readable, which loki (10001) needs.
+        container {
+          name  = "loki-rules-sidecar"
+          image = "kiwigrid/k8s-sidecar:2.14.3"
+
+          env {
+            name  = "LABEL"
+            value = "loki_rule"
+          }
+          env {
+            name  = "LABEL_VALUE"
+            value = "1"
+          }
+          env {
+            name  = "NAMESPACE"
+            value = "smelt-park"
+          }
+          env {
+            name  = "RESOURCE"
+            value = "configmap"
+          }
+          env {
+            name  = "FOLDER"
+            value = "/var/loki/rules/fake"
+          }
+
+          volume_mount {
+            name       = "loki-rules"
+            mount_path = "/var/loki/rules"
+          }
+
+          # /healthz on :8080: 503 until the initial sync is done (readiness),
+          # 503 when the watcher threads die (liveness) -- a 403-RBAC sidecar
+          # restart-loops instead of silently serving stale rules.
+          readiness_probe {
+            http_get {
+              path = "/healthz"
+              port = 8080
+            }
+            initial_delay_seconds = 10
+            period_seconds        = 10
+          }
+          liveness_probe {
+            http_get {
+              path = "/healthz"
+              port = 8080
+            }
+            initial_delay_seconds = 10
+            period_seconds        = 10
+            timeout_seconds       = 2
+            failure_threshold     = 6
+          }
+
+          resources {
+            requests = {
+              cpu    = "5m"
+              memory = "64Mi"
+            }
+            limits = {
+              memory = "192Mi"
+            }
+          }
+        }
+
+        # Runtime state the sidecar syncs from smelt-park, deliberately
+        # outside the sha1-named loki ConfigMap: a rule file landing here must
+        # not roll the pod (same as prometheus.tf's rules.d).
+        volume {
+          name = "loki-rules"
+
+          empty_dir {}
+        }
         volume {
           name = "loki-config"
           config_map {
