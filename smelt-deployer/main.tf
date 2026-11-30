@@ -62,6 +62,17 @@ resource "kubernetes_role" "smelt_deployer" {
     resources  = ["services", "secrets", "serviceaccounts", "limitranges"]
     verbs      = ["get", "list", "watch", "create", "update", "patch", "delete"]
   }
+  # module.smelt renders its alert rules into the `smelt-alert-rules`
+  # ConfigMap in this namespace (SME-904; the user's decision of
+  # 2026-11-29 -- configmaps, this namespace only, the narrowest grant
+  # that lets the module plan and apply it). No delete: the module
+  # creates and updates the ConfigMap; removing it means removing the
+  # module, which is not a deploy.
+  rule {
+    api_groups = [""]
+    resources  = ["configmaps"]
+    verbs      = ["get", "list", "watch", "create", "update", "patch"]
+  }
   rule {
     api_groups = ["networking.k8s.io"]
     resources  = ["ingresses"]
