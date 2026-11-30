@@ -269,6 +269,11 @@ resource "kubernetes_stateful_set" "prometheus" {
             # and /api/v1/write behind BasicAuth (prometheus_admin_ingress*
             # below, SME-922).
             "--web.enable-lifecycle",
+            # Tempo's metrics-generator remote-writes the span metrics
+            # (traces_spanmetrics_*) here, in-cluster, to /api/v1/write
+            # (SME-905). Through either ingress that path is behind the
+            # BasicAuth above (SME-922), so only in-cluster writers can push.
+            "--web.enable-remote-write-receiver",
             "--enable-feature=promql-experimental-functions"
           ]
 

@@ -28,5 +28,42 @@ storage:
     local:
       path: /var/tempo/blocks
 
+# Span metrics (SME-905): the metrics-generator turns spans into the
+# traces_spanmetrics_* histograms and remote-writes them into Prometheus
+# (which runs --web.enable-remote-write-receiver for this, prometheus.tf).
+# Dimensions are Tempo's defaults: service, span_name, span_kind and
+# status_code -- one series set per span name, never per conversation.
+metrics_generator:
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    # On the tempo-data PVC: the generator's WAL survives a restart, so the
+    # registry rebuilds and remote-write re-pushes what it hadn't sent.
+    path: /var/tempo/metrics-generator
+    remote_write:
+      - url: http://prometheus.monitoring.svc.cluster.local:9090/api/v1/write
+  processor:
+    span_metrics:
+      # smelt names its HTTP `request` span "{METHOD} {path}" with the raw
+      # path, so it is one span name per conversation id -- unbounded. Drop
+      # every span that carries url.path until smelt templates that name
+      # (SME-906). The key is a TraceQL identifier and MUST be scoped
+      # (`span.url.path`): a bare `url.path` fails as unknown scope `url`,
+      # and only lazily, on the first span, while tempo stays /ready and
+      # produces nothing (probed on 3.1.0, SME-905). Check
+      # tempo_metrics_generator_spans_discarded_total{reason="span_metrics_filtered"}.
+      filter_policies:
+        - exclude:
+            match_type: regex
+            attributes:
+              - key: span.url.path
+                value: ".*"
+
+overrides:
+  defaults:
+    metrics_generator:
+      processors: [span-metrics]
+
 usage_report:
   reporting_enabled: false

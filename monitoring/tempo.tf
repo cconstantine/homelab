@@ -49,6 +49,13 @@ resource "kubernetes_deployment" "tempo" {
         labels = {
           name = "tempo"
         }
+        # Scraped like loki, so the metrics-generator's own health
+        # (tempo_metrics_generator_registry_active_series, spans discarded)
+        # is queryable: the series-count guard for span metrics (SME-905).
+        annotations = {
+          prometheus_io_scrape = true
+          prometheus_io_port   = "3200"
+        }
       }
       spec {
         node_selector = {
