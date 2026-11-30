@@ -58,6 +58,9 @@ resource "kubernetes_role_binding" "loki_rules_smelt_park" {
 
 resource "kubernetes_deployment" "loki" {
   wait_for_rollout = false
+  # The sidecar's LIST/WATCH needs the RoleBinding in place first, or it
+  # 403s and restart-loops until it lands.
+  depends_on = [kubernetes_role_binding.loki_rules_smelt_park]
   metadata {
     name      = "loki"
     namespace = kubernetes_namespace.monitoring.metadata.0.name
@@ -189,17 +192,11 @@ resource "kubernetes_deployment" "loki" {
             mount_path = "/var/loki/rules"
           }
 
-          # /healthz on :8080: 503 until the initial sync is done (readiness),
-          # 503 when the watcher threads die (liveness) -- a 403-RBAC sidecar
-          # restart-loops instead of silently serving stale rules.
-          readiness_probe {
-            http_get {
-              path = "/healthz"
-              port = 8080
-            }
-            initial_delay_seconds = 10
-            period_seconds        = 10
-          }
+          # /healthz on :8080 answers 503 when the watcher threads die, so a
+          # 403-RBAC sidecar restart-loops instead of silently serving stale
+          # rules. Liveness only: a readiness probe here would take the whole
+          # pod -- Loki's log ingest and queries -- out of its Service
+          # whenever the rules sync lags (SME-905 review round 1, L3).
           liveness_probe {
             http_get {
               path = "/healthz"
