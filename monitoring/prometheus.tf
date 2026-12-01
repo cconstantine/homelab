@@ -272,12 +272,13 @@ resource "kubernetes_stateful_set" "prometheus" {
             # Tempo's metrics-generator remote-writes the span metrics
             # (traces_spanmetrics_*) here, in-cluster, to /api/v1/write
             # (SME-905). Through either ingress that path is behind the
-            # BasicAuth above (SME-922), but in-cluster :9090 is open to
-            # every pod -- smelt-park's sandbox pods and the ARC runners
-            # included -- so any of them can push samples too. No
-            # NetworkPolicy closes it: srvr and smelt's Deployer seat (a
-            # smelt-park sandbox) read this Service in-cluster, and none
-            # exists in this repo yet (SME-905 review round 1, M1).
+            # BasicAuth above (SME-922). In-cluster, the prometheus-9090
+            # NetworkPolicy (prometheus-netpol.tf, SME-937) admits only
+            # monitoring, plus srvr, smelt-park and kube-system (Traefik)
+            # on :9090 -- the ARC runners and every other namespace time
+            # out. smelt-park's sandbox pods can still push samples: the
+            # Deployer seat reads from there, and one port can't tell a read
+            # from a write. SME-63 (sandbox egress) owns that residual.
             "--web.enable-remote-write-receiver",
             "--enable-feature=promql-experimental-functions"
           ]
