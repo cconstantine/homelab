@@ -7,8 +7,9 @@
 # are the whole allow-list:
 #
 #   1. the monitoring namespace, every port: Tempo's metrics-generator
-#      remote-write (config/tempo.yaml), Grafana's datasource reads, the
-#      self-scrape, and the rules-sidecar's :8080.
+#      remote-write (config/tempo.yaml), Grafana (however its Prometheus
+#      datasource is set up), the self-scrape, and the rules-sidecar's
+#      :8080.
 #   2. srvr, smelt-park and kube-system, :9090/TCP only: srvr's
 #      PROMETHEUS_URL (srvr/main.tf), smelt's Deployer seat reading from its
 #      smelt-park sandbox, and k3s's packaged Traefik (kube-system, see
@@ -27,8 +28,8 @@
 #
 # Enforcement is k3s's embedded kube-router policy controller; a server
 # started with --disable-network-policy, or a CNI swap, makes this inert
-# (fail-open to the old exposure). SME-937 records the probe that showed it
-# enforcing.
+# (fail-open to the old exposure). SME-937's enforcement probe runs after
+# the apply and is recorded on that ticket.
 resource "kubernetes_network_policy_v1" "prometheus_9090" {
   metadata {
     name      = "prometheus-9090"
