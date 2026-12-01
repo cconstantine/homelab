@@ -26,12 +26,12 @@
 # kube-router admits node-local traffic, so the rules-sidecar's probes are
 # unaffected.
 #
-# A brand-new pod can be refused for a few seconds even from an allowed
-# namespace: kube-router adds new pod IPs to its allow ipsets with a lag (a
-# probe pod in monitoring was refused right after it started, and got 200
-# after a 15 s sleep). Long-running callers won't notice; a short-lived Job
-# or CronJob that calls Prometheus as soon as it starts should retry, or wait
-# a few seconds first.
+# A brand-new pod can fail to connect for a few seconds even from an allowed
+# namespace, most likely kube-router's lag adding new pod IPs to its allow
+# ipsets (a curl probe pod in monitoring printed "Could not connect" right
+# after it started, and got 200 after a 15 s sleep). Long-running callers
+# won't notice; a short-lived Job or CronJob that calls Prometheus as soon
+# as it starts should retry, or wait a few seconds first.
 #
 # Not closed: smelt-park's sandbox pods can still write, since one port can't
 # tell a read from a write and the Deployer seat must keep reading.
