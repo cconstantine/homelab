@@ -47,20 +47,14 @@ metrics_generator:
       - url: http://prometheus.monitoring.svc.cluster.local:9090/api/v1/write
   processor:
     span_metrics:
-      # smelt names its HTTP `request` span "{METHOD} {path}" with the raw
-      # path, so it is one span name per conversation id -- unbounded. Drop
-      # every span that carries url.path until smelt templates that name
-      # (SME-906). The key is a TraceQL identifier and MUST be scoped
-      # (`span.url.path`): a bare `url.path` fails as unknown scope `url`,
-      # and only lazily, on the first span, while tempo stays /ready and
-      # produces nothing (probed on 3.1.0, SME-905). Check
-      # tempo_metrics_generator_spans_discarded_total{reason="span_metrics_filtered"}.
-      filter_policies:
-        - exclude:
-            match_type: regex
-            attributes:
-              - key: span.url.path
-                value: ".*"
+      # smelt names its HTTP `request` span "{METHOD} {route template}"
+      # (e.g. "GET /conversation/{id}", smelt bd9795837f27, SME-908), a
+      # bounded set, so request spans are no longer filtered out (the
+      # SME-905 `span.url.path` exclude is gone).
+      #
+      # Buckets: a doubling ladder 2 ms .. 1048.576 s. Tempo's default tops
+      # out at 16.384 s, which saturates compaction and turn spans (SME-908).
+      histogram_buckets: [0.002, 0.004, 0.008, 0.016, 0.032, 0.064, 0.128, 0.256, 0.512, 1.024, 2.048, 4.096, 8.192, 16.384, 32.768, 65.536, 131.072, 262.144, 524.288, 1048.576]
 
 overrides:
   defaults:
