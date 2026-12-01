@@ -18,9 +18,20 @@
 #      labels, and a wrong narrow selector would black out every external
 #      read; the ingress check after apply tests it.
 #
-# A refused client times out (its SYN is dropped), it doesn't get a
-# connection refused. The kubelet's probes come from the node and kube-router
-# admits node-local traffic, so the rules-sidecar's probes are unaffected.
+# A blocked client gets "Connection refused" at once (about 2 ms), not a
+# timeout: kube-router REJECTs the SYN rather than dropping it. That refusal
+# is the enforced result, but alone it can't tell this policy from a closed
+# port, so a probe of it needs a control: the same probe with no policy (or
+# with it removed) must connect. The kubelet's probes come from the node and
+# kube-router admits node-local traffic, so the rules-sidecar's probes are
+# unaffected.
+#
+# A brand-new pod can be refused for a few seconds even from an allowed
+# namespace: kube-router adds new pod IPs to its allow ipsets with a lag (a
+# probe pod in monitoring was refused right after it started, and got 200
+# after a 15 s sleep). Long-running callers won't notice; a short-lived Job
+# or CronJob that calls Prometheus as soon as it starts should retry, or wait
+# a few seconds first.
 #
 # Not closed: smelt-park's sandbox pods can still write, since one port can't
 # tell a read from a write and the Deployer seat must keep reading.
