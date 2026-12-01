@@ -275,10 +275,11 @@ resource "kubernetes_stateful_set" "prometheus" {
             # BasicAuth above (SME-922). In-cluster, the prometheus-9090
             # NetworkPolicy (prometheus-netpol.tf, SME-937) admits only
             # monitoring, plus srvr, smelt-park and kube-system (Traefik)
-            # on :9090 -- the ARC runners and every other namespace time
-            # out. smelt-park's sandbox pods can still push samples: the
-            # Deployer seat reads from there, and one port can't tell a read
-            # from a write. SME-63 (sandbox egress) owns that residual.
+            # on :9090 -- the ARC runners and every other namespace get
+            # "Connection refused". smelt-park's sandbox pods can still
+            # push samples: the Deployer seat reads from there, and one
+            # port can't tell a read from a write. SME-63 (sandbox egress)
+            # owns that residual.
             "--web.enable-remote-write-receiver",
             "--enable-feature=promql-experimental-functions"
           ]
