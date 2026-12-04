@@ -6,8 +6,10 @@
 Reports only: it exits 0 for every plan it can read, and the model decides
 (DEPLOY.md). It lists every change by address and changed attribute *path*;
 values are shown only for the two image paths, and never where a
-`*_sensitive` marks them. Exit 2, with one line on stderr, for a plan it can't
-read (a missing file, bad JSON, a format_version whose major isn't 1).
+`*_sensitive` marks them. A data-source read changes nothing: it is listed as
+a READ note and never moves KIND (SME-733). Exit 2, with one line on stderr,
+for a plan it can't read (a missing file, bad JSON, a format_version whose
+major isn't 1).
 """
 
 import argparse
@@ -198,9 +200,10 @@ def summarise(plan, sha):
     header = {k: plan.get(k) for k in ("terraform_version", "format_version", "applyable", "complete", "errored")}
     header["module_source"] = (calls.get("smelt") or {}).get("source")
     rcs = plan.get("resource_changes") or []
-    live = [rc for rc in rcs if (rc.get("change") or {}).get("actions") != ["no-op"]]
+    reads = [rc for rc in rcs if (rc.get("change") or {}).get("actions") == ["read"]]
+    live = [rc for rc in rcs if (rc.get("change") or {}).get("actions") not in (["no-op"], ["read"])]
     changes = [change_of(rc) for rc in live]
-    noops = len(rcs) - len(live)
+    noops = len(rcs) - len(live) - len(reads)
 
     flags = []
     for rc in live:
@@ -217,6 +220,9 @@ def summarise(plan, sha):
             flags.append("REPLACE %s" % addr)
         elif acts == ["forget"]:
             flags.append("FORGET %s" % addr)
+    for rc in reads:
+        if not rc["address"].startswith("module.smelt."):
+            flags.append("OUTSIDE_MODULE %s" % rc["address"])
     refs = ref_problems(header, rcs, sha)
     if refs:
         flags.append("REF_MISMATCH want %s: %s" % (sha, "; ".join(refs)))
@@ -236,6 +242,9 @@ def summarise(plan, sha):
     drift = plan.get("resource_drift") or []
     if drift:
         notes.append("DRIFT %d object(s) differ from state; informational, refresh only" % len(drift))
+    if reads:
+        notes.append("READ %d data source read(s): %s; reads fetch data, change nothing, and don't move KIND (SME-733)" % (
+            len(reads), ", ".join("%s (%s)" % (rc["address"], rc.get("action_reason")) for rc in reads)))
 
     if not live:
         kind = "no-changes"
@@ -246,7 +255,7 @@ def summarise(plan, sha):
         kind = "wider"
     return {
         "header": header, "kind": kind, "flags": flags, "notes": notes, "changes": changes,
-        "noops": noops,
+        "noops": noops, "reads": [rc["address"] for rc in reads],
         "drift": [{"address": d.get("address"), "actions": "+".join((d.get("change") or {}).get("actions") or [])} for d in drift],
         "outputs": sorted(k for k, v in (plan.get("output_changes") or {}).items() if (v or {}).get("actions") != ["no-op"]),
         "deferred": [((d.get("resource_change") or {}).get("address"), d.get("reason")) for d in deferred],
