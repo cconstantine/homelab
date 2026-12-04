@@ -20,6 +20,13 @@
 # router that is already struggling. `prometheus :9153` puts the zones on the
 # shared metrics listener, so coredns_dns_requests_total shows them.
 #
+# lan-reverse.server does the same for PTR lookups of 192.168.x.x: without it
+# they fall through k3s's `kubernetes ... fallthrough in-addr.arpa` to the
+# public fallback whenever the router fails, leaking private PTR queries to
+# 1.1.1.1. Pod addresses are 10.42.x (live kube_pod_info) and not under it;
+# hostNetwork pods (node-exporter) sit on node addresses 192.168.8.x, whose
+# PTRs the router now answers instead of the kubernetes plugin.
+#
 # While the router is down, `<name>.lan` lookups answer SERVFAIL. A pod whose
 # search path still holds `lan` (kubelet copies it from the node's resolv.conf;
 # ndots:5 tries the search domains first) then fails every lookup that must
@@ -66,6 +73,19 @@ resource "kubernetes_config_map_v1" "coredns_custom" {
 
     "homelab.server" = <<-EOT
       homelab:53 {
+          errors
+          cache 30
+          prometheus :9153
+          forward . 192.168.8.1 {
+              health_check 5s
+              max_fails 2
+              failfast_all_unhealthy_upstreams
+          }
+      }
+    EOT
+
+    "lan-reverse.server" = <<-EOT
+      168.192.in-addr.arpa:53 {
           errors
           cache 30
           prometheus :9153
