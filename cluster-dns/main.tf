@@ -20,6 +20,14 @@
 # router that is already struggling. `prometheus :9153` puts the zones on the
 # shared metrics listener, so coredns_dns_requests_total shows them.
 #
+# While the router is down, `<name>.lan` lookups answer SERVFAIL. A pod whose
+# search path still holds `lan` (kubelet copies it from the node's resolv.conf;
+# ndots:5 tries the search domains first) then fails every lookup of a name
+# with fewer than 5 dots if its libc is musl (Alpine): musl stops at the first
+# SERVFAIL and never asks the bare name. glibc goes on. So removing `lan` from
+# every node's search domains is required for musl workloads to ride out a
+# router outage; this ConfigMap can't do it (SME-998, homelab#13 review M).
+#
 # fallback.override: a `forward .` imported into the `.:53` block ahead of
 # k3s's own `forward . /etc/resolv.conf`. CoreDNS chains several forward
 # stanzas in order and the first whose zone matches answers, so this one takes
