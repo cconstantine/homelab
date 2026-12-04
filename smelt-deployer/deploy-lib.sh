@@ -28,9 +28,13 @@ case "${DEPLOY_ARCH:-$(uname -m)}" in
   *) echo "FAIL: unsupported architecture $(uname -m)" >&2; exit 1 ;;
 esac
 
-# tf_provider_mirror.py's pin count as of SME-665 (the three GitHub-hosted
-# providers). Fewer is a stop; more means bump this.
-EXPECTED_PINS=3
+# tf_provider_mirror.py's pin count: the GitHub-hosted providers in
+# .terraform.lock.hcl (cloudflare/cloudflare, gavinbunney/kubectl,
+# ryanwholey/pihole, integrations/github; checked against the registry's
+# download URLs at their locked versions 2026-12-04, SME-998).
+# integrations/github re-entered the lock at 891bb1a (2026-11-24); SME-665
+# set 3. Fewer is a stop; more means bump this.
+EXPECTED_PINS=4
 KUBECTL_VERSION=v1.34.6
 TERRAFORM_VERSION=1.15.9
 # Published checksums, fetched 2026-11-21. The downloaded checksum file must
