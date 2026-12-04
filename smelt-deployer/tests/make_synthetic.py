@@ -5,8 +5,11 @@
 
 Only for cases Terraform can't produce here: a replace of a prevent_destroy
 object (Terraform refuses the plan before any JSON exists), a delete-only, a
-forget, deferred changes and an unknown format version. Each is image-only.json
-with one thing changed. Kept for the record; the tests never run it.
+forget, deferred changes, an unknown format version, and a data-source read
+beside the image bump (SME-733: a real capture needs a module ref that holds a
+data source, and SME-741 closed the only window that had one; the entry's shape
+is the one SME-741's replay recorded). Each is image-only.json with one thing
+changed. Kept for the record; the tests never run it.
 """
 
 import copy
@@ -66,6 +69,26 @@ def main():
     p = load()
     p["format_version"] = "2.0"
     save("synthetic-format-2.json", p)
+
+    p = load()
+    p["resource_changes"].append({
+        "address": "module.smelt.data.kubernetes_resource.server_rollout",
+        "module_address": "module.smelt",
+        "mode": "data",
+        "type": "kubernetes_resource",
+        "name": "server_rollout",
+        "provider_name": "registry.terraform.io/hashicorp/kubernetes",
+        "action_reason": "read_because_dependency_pending",
+        "change": {
+            "actions": ["read"],
+            "before": None,
+            "after": {"metadata": None, "status": None},
+            "after_unknown": {"metadata": True, "status": True},
+            "before_sensitive": False,
+            "after_sensitive": {},
+        },
+    })
+    save("synthetic-read-image-only.json", p)
 
 
 if __name__ == "__main__":

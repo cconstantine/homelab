@@ -236,6 +236,40 @@ class SyntheticPlansTest(unittest.TestCase):
         s, _ = summary("synthetic-deferred.json")
         self.assertIn("DEFERRED", [f.split()[0] for f in s["flags"]])
 
+    READ = "module.smelt.data.kubernetes_resource.server_rollout"
+
+    def test_a_read_beside_an_image_bump_is_image_only_with_a_read_note(self):
+        # SME-733: a data-source read fetches data and changes nothing, so it
+        # leaves KIND alone and is listed as a note.
+        s, text = summary("synthetic-read-image-only.json")
+        self.assertEqual(s["kind"], "image-only")
+        self.assertEqual(s["flags"], [])
+        self.assertEqual([c["address"] for c in s["changes"]], [DEPLOY])
+        self.assertEqual(s["reads"], [self.READ])
+        [note] = [n for n in s["notes"] if n.startswith("READ ")]
+        self.assertIn(self.READ, note)
+        self.assertIn("read_because_dependency_pending", note)
+        self.assertIn("NOTE: READ", text)
+        self.assertNotIn("KIND: wider", text)
+
+    def test_an_out_of_module_read_keeps_the_outside_module_flag(self):
+        with open(fixture("synthetic-read-image-only.json"), encoding="utf-8") as f:
+            plan = json.load(f)
+        [rc] = [rc for rc in plan["resource_changes"] if rc["address"] == self.READ]
+        rc["address"] = "data.kubernetes_resource.server_rollout"
+        del rc["module_address"]
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        path = os.path.join(tmp, "p.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(plan, f)
+        j = run(path, D, "--json")
+        self.assertEqual(j.returncode, 0, j.stderr)
+        s = json.loads(j.stdout)
+        self.assertEqual(stop_flags(s, "OUTSIDE_MODULE"),
+                         ["OUTSIDE_MODULE data.kubernetes_resource.server_rollout"])
+        self.assertEqual(s["kind"], "image-only")
+
 
 class EveryFixtureTest(unittest.TestCase):
     def plans(self):
