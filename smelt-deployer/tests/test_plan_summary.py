@@ -270,6 +270,32 @@ class SyntheticPlansTest(unittest.TestCase):
                          ["OUTSIDE_MODULE data.kubernetes_resource.server_rollout"])
         self.assertEqual(s["kind"], "image-only")
 
+    def test_a_reads_values_reach_no_output(self):
+        # SME-733 review L2: a read's value tree never reaches the output, even
+        # where it holds the Deployment's image paths (before the fix, a read
+        # of the Deployment printed its image values).
+        marker = "READ-VALUE-MARKER"
+        with open(fixture("synthetic-read-image-only.json"), encoding="utf-8") as f:
+            plan = json.load(f)
+        [dep] = [rc for rc in plan["resource_changes"] if rc["address"] == DEPLOY]
+        [rc] = [rc for rc in plan["resource_changes"] if rc["address"] == self.READ]
+        after = json.loads(json.dumps(dep["change"]["after"]))
+        spec = after["spec"][0]["template"][0]["spec"][0]
+        [c] = [c for c in spec["container"] if c["name"] == "smelt"]
+        c["image"] = marker
+        after["x"] = marker
+        rc["change"]["after"], rc["change"]["after_unknown"] = after, {}
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        path = os.path.join(tmp, "p.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(plan, f)
+        j, t = run(path, D, "--json"), run(path, D)
+        self.assertEqual((j.returncode, t.returncode), (0, 0), j.stderr + t.stderr)
+        self.assertNotIn(marker, j.stdout)
+        self.assertNotIn(marker, t.stdout)
+        self.assertEqual(json.loads(j.stdout)["kind"], "image-only")
+
 
 class EveryFixtureTest(unittest.TestCase):
     def plans(self):
