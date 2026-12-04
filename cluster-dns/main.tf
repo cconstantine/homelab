@@ -26,7 +26,9 @@
 # every query and k3s's line is never reached: the nodes' resolv.conf no
 # longer decides the cluster's upstreams. `policy sequential` tries the router
 # first every time; 1.1.1.1 is asked only when the router fails a query or is
-# marked down by its health check. Verified in throwaway coredns 1.14.2
+# marked down by its health check. `failover SERVFAIL` also sends a query on
+# to 1.1.1.1 when the router is up but answers it SERVFAIL (without it, a
+# reachable router's SERVFAIL is final). Verified in throwaway coredns 1.14.2
 # containers with k3s's Corefile: see the PR that added this text.
 #
 # No restart is needed after an apply: the Corefile's `reload` plugin hashes
@@ -68,6 +70,7 @@ resource "kubernetes_config_map_v1" "coredns_custom" {
     "fallback.override" = <<-EOT
       forward . 192.168.8.1 1.1.1.1 {
           policy sequential
+          failover SERVFAIL
           health_check 5s
           max_fails 2
       }
