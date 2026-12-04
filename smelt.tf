@@ -16,10 +16,10 @@
 # init` needs a GitHub key with read access to cconstantine/smelt.
 
 module "smelt" {
-  source = "git::ssh://git@github.com/cconstantine/smelt.git//terraform/smelt?ref=78a52de1a1b4"
+  source = "git::ssh://git@github.com/cconstantine/smelt.git//terraform/smelt?ref=e22c70f11fdd"
 
-  image         = "ghcr.io/cconstantine/smelt:78a52de1a1b4"
-  sandbox_image = "ghcr.io/cconstantine/smelt-sandbox:78a52de1a1b4"
+  image         = "ghcr.io/cconstantine/smelt:e22c70f11fdd"
+  sandbox_image = "ghcr.io/cconstantine/smelt-sandbox:e22c70f11fdd"
 
   # Lets smelt read PersistentVolumes and StorageClasses cluster-wide, so its
   # Sandboxes page shows the claims' class and their Released volumes
