@@ -24,8 +24,9 @@
 # they fall through k3s's `kubernetes ... fallthrough in-addr.arpa` to the
 # public fallback whenever the router fails, leaking private PTR queries to
 # 1.1.1.1. Pod addresses are 10.42.x (live kube_pod_info) and not under it;
-# hostNetwork pods (node-exporter) sit on node addresses 192.168.8.x, whose
-# PTRs the router now answers instead of the kubernetes plugin.
+# the nodes and hostNetwork pods (node-exporter) sit on 192.168.8.x, whose
+# PTRs the router now answers instead of the `hosts` plugin (k3s's NodeHosts)
+# or the kubernetes plugin.
 #
 # While the router is down, `<name>.lan` lookups answer SERVFAIL. A pod whose
 # search path still holds `lan` (kubelet copies it from the node's resolv.conf;
