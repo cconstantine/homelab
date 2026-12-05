@@ -83,6 +83,18 @@ resource "kubernetes_daemonset" "nvidia_device_plugin_discrete" {
           image = "nvcr.io/nvidia/k8s-device-plugin:v0.14.5"
           args  = ["--config-file", "/config/config.yaml"]
 
+          # Have kubelet grant each container its /dev/nvidia* nodes. Without
+          # it only the nvidia runtime hook does, behind systemd's back, and a
+          # `systemctl daemon-reload` on the host revokes them in running
+          # containers: opening the GPU fails with "Operation not permitted",
+          # nvidia-smi with "Failed to initialize NVML: Unknown Error"
+          # (2026-12-04: every Jellyfin transcode failed). Pods only get this
+          # when created after the plugin has it.
+          env {
+            name  = "PASS_DEVICE_SPECS"
+            value = "true"
+          }
+
           security_context {
             privileged = true
           }
