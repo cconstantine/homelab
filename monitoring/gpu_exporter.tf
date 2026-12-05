@@ -134,6 +134,16 @@ resource "kubernetes_daemonset" "gpu_exporter_discrete" {
             protocol       = "TCP"
           }
 
+          # Privileged, so the host's systemd can't revoke its /dev/nvidia*
+          # access while it runs: without a device-plugin slot nothing else
+          # re-grants it, and after a `systemctl daemon-reload` every NVML
+          # call failed with "Unknown Error" until the pod was recreated
+          # (2026-12-04). It only reads NVML; privileged is the price of
+          # not taking one of the 3070's time-slicing slots.
+          security_context {
+            privileged = true
+          }
+
           volume_mount {
             name       = "packages"
             mount_path = "/packages"

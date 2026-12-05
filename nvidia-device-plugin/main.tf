@@ -22,6 +22,9 @@ resource "kubernetes_config_map" "discrete_device_plugin_config" {
     name      = "discrete-device-plugin-config"
     namespace = kubernetes_namespace.namespace.metadata.0.name
   }
+  # Three time-slicing slots on homelab's RTX 3070: Frigate, Jellyfin and
+  # llama-cpp-homelab (ai/llama_cpp_homelab.tf). They share compute, not
+  # memory: each has to fit beside the others.
   data = {
     "config.yaml" = <<-EOF
       version: v1
@@ -29,7 +32,7 @@ resource "kubernetes_config_map" "discrete_device_plugin_config" {
         timeSlicing:
           resources:
           - name: nvidia.com/gpu
-            replicas: 2
+            replicas: 3
     EOF
   }
 }
@@ -52,6 +55,10 @@ resource "kubernetes_daemonset" "nvidia_device_plugin_discrete" {
       metadata {
         labels = {
           name = "nvidia-device-plugin-discrete"
+        }
+        # The plugin reads its config once at start: restart it on a change.
+        annotations = {
+          "config-sha" = sha1(kubernetes_config_map.discrete_device_plugin_config.data["config.yaml"])
         }
       }
 
@@ -82,6 +89,18 @@ resource "kubernetes_daemonset" "nvidia_device_plugin_discrete" {
           }
           image = "nvcr.io/nvidia/k8s-device-plugin:v0.14.5"
           args  = ["--config-file", "/config/config.yaml"]
+
+          # Have kubelet grant each container its /dev/nvidia* nodes. Without
+          # it only the nvidia runtime hook does, behind systemd's back, and a
+          # `systemctl daemon-reload` on the host revokes them in running
+          # containers: opening the GPU fails with "Operation not permitted",
+          # nvidia-smi with "Failed to initialize NVML: Unknown Error"
+          # (2026-12-04: every Jellyfin transcode failed). Pods only get this
+          # when created after the plugin has it.
+          env {
+            name  = "PASS_DEVICE_SPECS"
+            value = "true"
+          }
 
           security_context {
             privileged = true
