@@ -127,17 +127,55 @@ locals {
         "--resident-budget-gib" = "59"
       }
     }
+    # Qwen4-35B-A3B: another model, on another engine (strata-q4-lite,
+    # Strata 0.2.26+). Ultra is the pack for 32GB cards: same top token as
+    # the BF16 original 97.6% (Balanced 96.8%). Measured
+    # 2026-12-04 on 0.2.27, one request each: 76 tok/s on a short prompt; a
+    # 220K-token prompt read at 1380 tok/s (160s), then 64 tok/s, and the fact
+    # buried early in it was found. All experts start in VRAM; the K/V takes
+    # room from them as the context grows (32045 of 32624MiB used at 220K).
+    # RAM only holds the Q8_0 n-gram table (20GiB), which setup picks
+    # over Q4 on this much RAM. Served as qwen4-35b-a3b-ultra; thinks by
+    # default (effort high). No pictures: the engine can't read them yet.
+    "Qwen4-35B-A3B-Ultra" = {
+      family  = "qwen4-35b-a3b"
+      model   = "Ultra"
+      hf_path = "strata-engine/Qwen4-35B-A3B-Strata/resolve/e41f3637798568c4e0f7844bf14c217bbbe0f69e"
+      # The file the run settings' args name (the first by name is the MTP
+      # sidecar, which they don't).
+      main_file = "Qwen4-35B-A3B-Ultra.strata"
+      # A preset keeps every --set it was ever started with, so on the default
+      # one this would inherit UD-Q4_K_XL's --resident-budget-gib.
+      preset = "qwen4"
+      # name -> sha256, as pinned in Strata's qwen4_family.py (FILES and
+      # TOKENIZER_FILES)
+      files = {
+        "Qwen4-35B-A3B-Ultra.strata"       = "63c6473c4e561457590e9b209ad6b0366011a60fdec12f6d74781e2bb2205438"
+        "Qwen4-35B-A3B-PLE-Q8_0.gguf"      = "d40e5a44c5859d1a9c215c219feb1108d212898f8f3b74565703e3147d7bbf56"
+        "Qwen4-35B-A3B-MTP.strata"         = "a88c15d27b271bb379ff03755c49bea761d5c17ec55ddb0b3ef36e1a3eebcbc2"
+        "tokenizer/tokenizer.json"         = "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"
+        "tokenizer/tokenizer_config.json"  = "316eca8075beddb07a7b31357de252d0a208b9e550d44ec723459e46c8dafda9"
+        "tokenizer/chat_template.jinja"    = "33d8fe1cbc49b3320af4afe54b00b9cb14dbf26745e2284fa601bbf46eb958e0"
+        "tokenizer/generation_config.json" = "fd7aeda4b1c5c23c80381ab32a06bde66a1da9a0266a3ae75eff7395c83a09fc"
+      }
+      args = {}
+    }
   }
 
   strata           = local.strata_models[local.strata_model]
   strata_model_dir = "/var/lib/rancher/strata/models/${local.strata_model}"
   strata_files     = local.strata.files
   strata_hf_path   = local.strata.hf_path
+  strata_main_file = try(local.strata.main_file, sort(keys(local.strata_files))[0])
 
-  # Engine flags for every size, written to the run settings' "user_args",
+  # strata_user_args and the draft vocabulary are Flash-Next's: Qwen4's engine
+  # has none of these flags.
+  strata_flash_next = local.strata.family != "qwen4-35b-a3b"
+
+  # Engine flags for every Flash-Next size, written to the run settings' "user_args",
   # which Strata applies over the args setup generates at every start (and
   # keeps when setup runs again). Per-size flags (strata_models' args) follow.
-  strata_user_args = concat([
+  strata_user_args = concat(local.strata_flash_next ? [
     # Park (keep resumable) only conversations of 8K tokens or more, so short
     # side requests don't push a long parent conversation out.
     "--conversation-cache-min-tokens", "8192",
@@ -168,15 +206,15 @@ locals {
     # reclaim that followed stalled the GPU (verify timeouts, twice in 7
     # minutes). The floor still gates each park.
     "--conversation-cache-mib", "7168",
-  ], flatten([for flag, value in local.strata.args : [flag, value]]))
+  ] : [], flatten([for flag, value in local.strata.args : [flag, value]]))
 
   # Top-level server settings in the run settings (not engine flags).
-  strata_server_settings = {
+  strata_server_settings = merge({
     # Also read a declared tool's call written in a near-miss form (JSON in
     # <tool_call>, a <function=...> block without <tool_call>, ...). Strata's
     # agent turns: 98.3% read as intended with it, 92.9% without.
     tool_call_recovery = true
-  }
+  }, { for k, v in { draft_vocab = "en" } : k => v if local.strata_flash_next })
 }
 
 resource "random_password" "strata_api_key" {
@@ -338,15 +376,15 @@ resource "kubernetes_deployment_v1" "strata_ryzen" {
           name = "strata"
           # Not 0.2.20 or 0.2.21: a request without sampling ran greedy with
           # --mtp there (#7070, fixed in 0.2.22).
-          image = "ghcr.io/niko1221/strata:0.2.22-rocm-gfx120x"
+          image = "ghcr.io/niko1221/strata:0.2.27-rocm-gfx120x"
 
           # Wraps the image's entrypoint (tini -> entrypoint.sh run) for what
           # its env vars can't set:
           #  - memlock: Strata pins host memory for the experts and the
           #    streamed K/V; the container default here is 8MiB.
           #  - strata_user_args and strata_server_settings, written into the
-          #    served model's saved run settings (the ones whose args name its
-          #    first file), which launch reads. They don't exist before the
+          #    served model's saved run settings (the ones whose args name
+          #    strata_main_file), which launch reads. They don't exist before the
           #    first start has prepared the model, so a new size may need one
           #    restart to pick these up.
           command = ["/bin/sh", "-c", <<-EOT
@@ -358,18 +396,24 @@ resource "kubernetes_deployment_v1" "strata_ryzen" {
                 d = json.load(open(p))
                 if not any(want in x for x in d["args"]):
                     continue
-                d["draft_vocab"] = "en"
                 d["user_args"] = user_args
                 d.update(settings)
                 json.dump(d, open(p, "w"), indent=1)
-            ' "${sort(keys(local.strata_files))[0]}" '${jsonencode(local.strata_user_args)}' '${jsonencode(local.strata_server_settings)}'
+            ' "${local.strata_main_file}" '${jsonencode(local.strata_user_args)}' '${jsonencode(local.strata_server_settings)}'
             exec /usr/bin/tini -- /opt/strata/entrypoint.sh run
           EOT
           ]
 
           env {
             name  = "MODEL"
-            value = local.strata_model
+            value = try(local.strata.model, local.strata_model)
+          }
+          dynamic "env" {
+            for_each = try([local.strata.preset], [])
+            content {
+              name  = "PRESET"
+              value = env.value
+            }
           }
           dynamic "env" {
             for_each = local.strata.family != "" ? [local.strata.family] : []
