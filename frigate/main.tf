@@ -106,8 +106,9 @@ resource "kubernetes_stateful_set" "frigate" {
         }
       }
       spec {
-        # homelab's RTX 3070, shared with jellyfin (the node advertises two
-        # nvidia.com/gpu). homelab is also the NFS server for both volumes.
+        # homelab's RTX 3070, shared with jellyfin and llama-cpp-homelab (the
+        # node advertises three nvidia.com/gpu). homelab is also the NFS
+        # server for both volumes.
         node_selector = {
           "nvidia.com/gpu.type"    = "discrete"
           "kubernetes.io/hostname" = "homelab"

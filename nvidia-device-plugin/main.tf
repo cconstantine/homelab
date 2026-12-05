@@ -22,6 +22,9 @@ resource "kubernetes_config_map" "discrete_device_plugin_config" {
     name      = "discrete-device-plugin-config"
     namespace = kubernetes_namespace.namespace.metadata.0.name
   }
+  # Three time-slicing slots on homelab's RTX 3070: Frigate, Jellyfin and
+  # llama-cpp-homelab (ai/llama_cpp_homelab.tf). They share compute, not
+  # memory: each has to fit beside the others.
   data = {
     "config.yaml" = <<-EOF
       version: v1
@@ -29,7 +32,7 @@ resource "kubernetes_config_map" "discrete_device_plugin_config" {
         timeSlicing:
           resources:
           - name: nvidia.com/gpu
-            replicas: 2
+            replicas: 3
     EOF
   }
 }
@@ -52,6 +55,10 @@ resource "kubernetes_daemonset" "nvidia_device_plugin_discrete" {
       metadata {
         labels = {
           name = "nvidia-device-plugin-discrete"
+        }
+        # The plugin reads its config once at start: restart it on a change.
+        annotations = {
+          "config-sha" = sha1(kubernetes_config_map.discrete_device_plugin_config.data["config.yaml"])
         }
       }
 
