@@ -40,6 +40,34 @@ scrape_configs:
     static_configs:
       - targets: ['smokeping:9374']
 
+  # Node-to-node ping mesh (netmesh.tf): both DaemonSets, one target per pod.
+  # `mesh` (host|pod) says which network the pings used, `source_node` which
+  # node sent them; the pinged address is the exporter's own `ip` label, and
+  # the netmesh rules in rules.yml map it to target_node. Only the probe
+  # series are kept.
+  - job_name: 'netmesh'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [monitoring]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: netmesh
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        action: keep
+        regex: metrics
+      - source_labels: [__meta_kubernetes_pod_label_mesh]
+        target_label: mesh
+      - source_labels: [__meta_kubernetes_pod_node_name]
+        target_label: source_node
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        action: keep
+        regex: smokeping_(requests_total|response_duration_seconds_.*|response_duplicates_total|receive_errors_total)
+
   # Blackbox probe of smelt (SME-903). blackbox-exporter already runs here but
   # nothing probed through it. Hairpins via 192.168.8.130 (wildcard DNS ->
   # Traefik), so probe_success covers DNS -> Traefik -> smelt ingress, not
