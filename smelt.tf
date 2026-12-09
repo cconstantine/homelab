@@ -32,6 +32,13 @@ module "smelt" {
   # PM-decided 2026-11-25 (SME-823).
   server_memory = "3072Mi"
 
+  # Keeps the smelt server pod off framework, the only wifi node: its
+  # cross-node network blips of ~9-10 s stalled smelt's Postgres connection
+  # (SME-1082, SME-1088; PM-decided on SME-1082). A hard rule on the server
+  # Deployment only: if no other node fits, the new pod stays Pending while
+  # the old one keeps serving.
+  server_excluded_nodes = ["framework"]
+
   # smelt.constantlee.us, a record of the globally-resolved domain every
   # *.constantlee.us name has TLS under. The module's default base URL —
   # `https://<domain>` — is therefore right here, unlike the `.homelab`
