@@ -65,6 +65,8 @@ resource "kubernetes_daemonset" "alloy" {
         annotations = {
           prometheus_io_scrape = true
           prometheus_io_port   = "12345"
+          # Alloy doesn't reread its config file: roll the pods when it changes.
+          "checksum/config" = sha1(file("${path.module}/config/alloy.river"))
         }
       }
       spec {
@@ -101,6 +103,12 @@ resource "kubernetes_daemonset" "alloy" {
           port {
             name           = "http"
             container_port = 12345
+          }
+          # Router syslog (config/alloy.river, alloy-syslog Service below).
+          port {
+            name           = "syslog"
+            container_port = 1514
+            protocol       = "UDP"
           }
 
           resources {
@@ -153,6 +161,28 @@ resource "kubernetes_daemonset" "alloy" {
           }
         }
       }
+    }
+  }
+}
+
+# Router syslog in (SME-1087): k3s's servicelb publishes 1514/udp on every
+# node's LAN IP; the GL-MT3600BE sends to homelab (192.168.8.130:1514). See
+# the loki.source.syslog block in config/alloy.river.
+resource "kubernetes_service" "alloy_syslog" {
+  metadata {
+    name      = "alloy-syslog"
+    namespace = kubernetes_namespace.monitoring.metadata.0.name
+  }
+  spec {
+    type = "LoadBalancer"
+    selector = {
+      name = "alloy"
+    }
+    port {
+      name        = "syslog"
+      port        = 1514
+      target_port = 1514
+      protocol    = "UDP"
     }
   }
 }
