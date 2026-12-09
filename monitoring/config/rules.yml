@@ -42,3 +42,108 @@ groups:
               "workload_type", "$1", "owner_kind", "(.*)")
         )
 
+
+  # Node-to-node ping mesh (netmesh.tf, `netmesh` scrape job). Each probe
+  # series carries mesh (host|pod), source_node, and the pinged ip; these
+  # rules add target_node and turn the counters into per-pair loss and
+  # latency. 1 ping/s, so over 1m a 3 s stall is ~5% loss.
+  - name: netmesh
+    rules:
+    # ip -> target_node for both meshes: a node's InternalIP (host mesh) and
+    # its cni0 address, the .1 of its podCIDR (pod mesh). Value 1.
+    - record: netmesh:ip_node:info
+      expr: |
+        max by (ip, target_node) (
+            label_replace(label_replace(kube_node_info,
+              "ip", "$1", "internal_ip", "(.+)"),
+              "target_node", "$1", "node", "(.+)")
+          or
+            label_replace(label_replace(kube_node_info,
+              "ip", "$1.1", "pod_cidr", "([0-9]+\\.[0-9]+\\.[0-9]+)\\.0/24"),
+              "target_node", "$1", "node", "(.+)")
+        )
+    # Share of pings with no reply over the last minute. Clamped: a late reply
+    # counted in the next window can push it a hair below 0.
+    - record: netmesh:loss:ratio1m
+      expr: |
+        clamp_min(
+          1 - sum by (mesh, source_node, ip) (rate(smokeping_response_duration_seconds_count{job="netmesh"}[1m]))
+            / sum by (mesh, source_node, ip) (rate(smokeping_requests_total{job="netmesh"}[1m])),
+          0)
+        * on (ip) group_left (target_node) netmesh:ip_node:info
+    - record: netmesh:rtt_seconds:p50_1m
+      expr: |
+        histogram_quantile(0.5, sum by (le, mesh, source_node, ip) (rate(smokeping_response_duration_seconds_bucket{job="netmesh"}[1m])))
+        * on (ip) group_left (target_node) netmesh:ip_node:info
+    - record: netmesh:rtt_seconds:p99_1m
+      expr: |
+        histogram_quantile(0.99, sum by (le, mesh, source_node, ip) (rate(smokeping_response_duration_seconds_bucket{job="netmesh"}[1m])))
+        * on (ip) group_left (target_node) netmesh:ip_node:info
+    # Cordoned nodes, as source_node and as target_node, so the alerts below
+    # stay quiet about a node that was drained on purpose (framework leaving
+    # the house).
+    - record: netmesh:cordoned_source:info
+      expr: label_replace(kube_node_spec_unschedulable == 1, "source_node", "$1", "node", "(.+)")
+    - record: netmesh:cordoned_target:info
+      expr: label_replace(kube_node_spec_unschedulable == 1, "target_node", "$1", "node", "(.+)")
+
+  - name: netmesh-alerts
+    rules:
+    # A stall of a few seconds: 3+ of the last ~60 pings unanswered, or the
+    # slowest 1% taking over 250 ms (LAN RTT is well under 5 ms). Fires at
+    # once and is held 10m so a brief stall stays visible.
+    - alert: NetmeshPathStall
+      expr: |
+        (
+            netmesh:loss:ratio1m > 0.04
+          or
+            netmesh:rtt_seconds:p99_1m > 0.25
+        )
+        unless on (source_node) netmesh:cordoned_source:info
+        unless on (target_node) netmesh:cordoned_target:info
+      keep_firing_for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: "{{ $labels.mesh }} mesh: {{ $labels.source_node }} -> {{ $labels.target_node }} stalled"
+        description: "Packet loss or p99 RTT spiked on the {{ $labels.mesh }} network between {{ $labels.source_node }} and {{ $labels.target_node }} (value {{ $value }}). See the Node network mesh dashboard."
+    - alert: NetmeshPathDown
+      expr: |
+        netmesh:loss:ratio1m > 0.5
+        unless on (source_node) netmesh:cordoned_source:info
+        unless on (target_node) netmesh:cordoned_target:info
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: "{{ $labels.mesh }} mesh: {{ $labels.source_node }} -> {{ $labels.target_node }} losing most pings"
+        description: "More than half the pings from {{ $labels.source_node }} to {{ $labels.target_node }} over the {{ $labels.mesh }} network have gone unanswered for 2m."
+    - alert: NetmeshProberDown
+      expr: |
+        up{job="netmesh"} == 0
+        unless on (source_node) netmesh:cordoned_source:info
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: "netmesh-{{ $labels.mesh }} prober on {{ $labels.source_node }} is not being scraped"
+
+    # Signals node_exporter already had: a NIC losing link (Wi-Fi reassoc,
+    # bad cable, switch port) and TCP retransmitting a lot.
+    - alert: NodeLinkFlap
+      expr: |
+        increase(node_network_carrier_changes_total{job="kubernetes-pods",
+          device!~"lo|veth.*|cni.*|flannel.*|br-.*|docker.*|virbr.*|vnet.*|tap.*|wg.*|tailscale.*"}[10m]) > 0
+      labels:
+        severity: warning
+      annotations:
+        summary: "{{ $labels.instance }} {{ $labels.device }} lost link {{ $value | humanize }} times in 10m"
+    - alert: NodeTcpRetransmitsHigh
+      expr: |
+        rate(node_netstat_Tcp_RetransSegs{job="kubernetes-pods"}[5m])
+          / rate(node_netstat_Tcp_OutSegs{job="kubernetes-pods"}[5m]) > 0.01
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "{{ $labels.instance }} retransmitting {{ $value | humanizePercentage }} of TCP segments"
