@@ -59,6 +59,11 @@ resource "kubernetes_daemonset" "node_exporter" {
             # amdgpu busy % and VRAM/GTT usage (ryzen's R9700). Temp/power
             # come from the default-on hwmon collector.
             "--collector.drm",
+            # NIC flow-control (PAUSE/XON/XOFF) counters, for the ~10 s LAN
+            # stalls (smelt SME-1087, SME-1082). No NET_ADMIN needed: the
+            # ethtool get ioctls work unprivileged (checked SME-1136).
+            "--collector.ethtool",
+            "--collector.ethtool.metrics-include=.*(pause|xoff|xon).*",
           ]
           volume_mount {
             name              = "sys"
