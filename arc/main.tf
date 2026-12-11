@@ -42,21 +42,23 @@ locals {
     # 16Gi/14Gi limits that was 88% and 95%: memory includes the page cache
     # the builds want, and a cgroup that full makes every allocation compete
     # with reclaim. Anonymous-only, the peaks are under 5.5GiB each, so the
-    # limits are headroom, not expectation. Requests sit at the working set
-    # the jobs actually hold: with the node OOM-killing by the hundred a day
-    # since Nov 16 (runners and smelt's sandboxes sharing these nodes), an
-    # honest request at least makes the runners schedulable with intent and
-    # ranks them properly for eviction. No CPU limit: a cold build uses
-    # every idle core.
+    # limits are headroom, not expectation. Requests were set at the working
+    # set the jobs hold (12Gi/10Gi), but that let a server and a browser
+    # runner share a 31GiB node whose limits (20Gi + 16Gi) don't fit it: on
+    # 2026-12-11 the two jobs (13.8 + 13.0GiB) and a 4.1GiB dev pod
+    # OOM-killed the browser job's dockerd on cachyos-x8664 (SME-1114). Both
+    # now request 16Gi (SME-1115), so cachyos-x8664 and system76 take one
+    # heavy runner each, and homelab and framework (~60GiB) one of each set.
+    # No CPU limit: a cold build uses every idle core.
     #
     # Runners exist only while jobs run (min 0), so the reservations are
     # held only then; a job waits about a minute for its pod. Up to three per
     # job, so three PRs can build at once (2026-11-25; was two), one per node
     # of host_storage.nodes (podAntiAffinity below): two dockerds can't share
-    # a node's cache directory. All six fit only while system76 takes a
-    # browser runner and the other three each take a server and a browser
-    # runner: with framework away, or a sandbox (18.25Gi) on cachyos-x8664,
-    # the third server runner waits for room.
+    # a node's cache directory. With 16Gi requests all six fit only with
+    # one each on cachyos-x8664 and system76 and a server and a browser
+    # runner each on homelab and framework; with framework away, or a
+    # sandbox (18.25Gi) on a node, the rest wait for room.
     #
     # smelt has no arm64 runners: since SME-879 (2026-11-27) publish-images
     # cross-compiles its arm64 legs on these amd64 sets. The native
@@ -74,7 +76,7 @@ locals {
         max   = 3
         dir   = "/var/lib/arc-runner-smelt"
         resources = {
-          requests = { cpu = "5", memory = "12Gi" }
+          requests = { cpu = "5", memory = "16Gi" }
           limits   = { memory = "20Gi" }
         }
       }
@@ -84,7 +86,7 @@ locals {
         max      = 3
         dir      = "/var/lib/arc-runner-smelt-browser"
         resources = {
-          requests = { cpu = "3", memory = "10Gi" }
+          requests = { cpu = "3", memory = "16Gi" }
           limits   = { memory = "16Gi" }
         }
       }
