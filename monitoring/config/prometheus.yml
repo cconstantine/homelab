@@ -487,6 +487,14 @@ scrape_configs:
         replacement: $1
         target_label: __meta_kubernetes_pod_container_port_number
         action: replace
+      # A non-numeric prometheus.io/port (a typo) stages no wanted port, so
+      # keepequal would drop the pod's real targets and leave its portless
+      # row scraping bare :80 forever. Drop the whole pod instead: a
+      # malformed annotation joins to "<text>;" here, while healthy shapes
+      # are "8080;8080" (annotated) or ";8080" (unannotated) - fail closed.
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_port, __tmp_scrape_port]
+        action: drop
+        regex: '[^;]+;'
       # Keep only the target whose port is the wanted port. keepequal /
       # dropequal exist since Prometheus 2.41.0 (#11564); this server is 3.8.0.
       - source_labels: [__meta_kubernetes_pod_container_port_number]
