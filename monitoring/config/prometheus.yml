@@ -452,6 +452,59 @@ scrape_configs:
       - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
         action: keep
         regex: "true"
+      # SME-938: keep only the port the pod annotates, not every declared port.
+      #
+      # Prometheus discovers init containers as scrape targets too; they
+      # never serve metrics - drop them before anything else.
+      - source_labels: [__meta_kubernetes_pod_container_init]
+        action: drop
+        regex: "true"
+      # A portless target on a pod with no prometheus.io/port has no port to
+      # scrape (a GET to :80, always down). Two empty source labels join to
+      # just the separator, so this drops exactly that pair.
+      - source_labels: [__meta_kubernetes_pod_container_port_number, __meta_kubernetes_pod_annotation_prometheus_io_port]
+        action: drop
+        regex: ";"
+      # A relabel regex cannot compare two labels (Go RE2 has no
+      # backreferences), so the wanted port goes into a scratch label first:
+      # prometheus.io/port when the pod annotates one...
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_port]
+        regex: (\d+)
+        replacement: $1
+        target_label: __tmp_scrape_port
+        action: replace
+      # ...or, when it does not, the target's own port, so an unannotated pod
+      # keeps every port it declares (node-exporter shape).
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_port, __meta_kubernetes_pod_container_port_number]
+        regex: ^;(.*)$
+        replacement: $1
+        target_label: __tmp_scrape_port
+        action: replace
+      # A portless target whose pod DOES annotate a port (srvr-0 declares no
+      # containerPort at all) adopts the annotated port as its port.
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_port, __meta_kubernetes_pod_container_port_number]
+        regex: ^(\d+);$
+        replacement: $1
+        target_label: __meta_kubernetes_pod_container_port_number
+        action: replace
+      # Keep only the target whose port is the wanted port. keepequal /
+      # dropequal exist since Prometheus 2.41.0 (#11564); this server is 3.8.0.
+      - source_labels: [__meta_kubernetes_pod_container_port_number]
+        action: keepequal
+        target_label: __tmp_scrape_port
+      # The kept target's address is already ip:port except on a pod that
+      # declares no ports (srvr-0): point it at the annotated port, and make
+      # `instance` name the port actually scraped.
+      - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+        action: replace
+        regex: ([^:]+)(?::\d+)?;(\d+)
+        replacement: $1:$2
+        target_label: __address__
+      - source_labels: [__address__]
+        action: replace
+        regex: ([^:]+):(\d+)
+        replacement: $1:$2
+        target_label: instance
       #
       # Example relabel to customize metric path based on pod
       # "example.io/metric_path = <metric path>" annotation.
