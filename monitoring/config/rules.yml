@@ -47,6 +47,12 @@ groups:
   # series carries mesh (host|pod), source_node, and the pinged ip; these
   # rules add target_node and turn the counters into per-pair loss and
   # latency. 1 ping/s, so over 1m a 3 s stall is ~5% loss.
+  #
+  # Cross-repo dependency: netmesh:loss:ratio1m, netmesh:rtt_seconds:p99_1m,
+  # netmesh:cordoned_source:info, netmesh:cordoned_target:info and
+  # netmesh:ip_node:info are read by smelt's monitoring/rules/smelt_netmesh.yml
+  # (NetmeshPathStall, NetmeshPathDown; SME-1210). Renaming or relabelling one
+  # here silently kills those alerts.
   - name: netmesh
     rules:
     # ip -> target_node for both meshes: a node's InternalIP (host mesh) and
@@ -87,37 +93,12 @@ groups:
     - record: netmesh:cordoned_target:info
       expr: label_replace(kube_node_spec_unschedulable == 1, "target_node", "$1", "node", "(.+)")
 
+  # NetmeshPathStall and NetmeshPathDown moved to smelt's
+  # monitoring/rules/smelt_netmesh.yml (group smelt_netmesh_alerts, SME-1210),
+  # which also exempts a source node whose load1 is over its core count. The
+  # prober and node-link alerts stay here.
   - name: netmesh-alerts
     rules:
-    # A stall of a few seconds: 3+ of the last ~60 pings unanswered, or the
-    # slowest 1% taking over 250 ms (LAN RTT is well under 5 ms). Fires at
-    # once and is held 10m so a brief stall stays visible.
-    - alert: NetmeshPathStall
-      expr: |
-        (
-            netmesh:loss:ratio1m > 0.04
-          or
-            netmesh:rtt_seconds:p99_1m > 0.25
-        )
-        unless on (source_node) netmesh:cordoned_source:info
-        unless on (target_node) netmesh:cordoned_target:info
-      keep_firing_for: 10m
-      labels:
-        severity: warning
-      annotations:
-        summary: "{{ $labels.mesh }} mesh: {{ $labels.source_node }} -> {{ $labels.target_node }} stalled"
-        description: "Packet loss or p99 RTT spiked on the {{ $labels.mesh }} network between {{ $labels.source_node }} and {{ $labels.target_node }} (value {{ $value }}). See the Node network mesh dashboard."
-    - alert: NetmeshPathDown
-      expr: |
-        netmesh:loss:ratio1m > 0.5
-        unless on (source_node) netmesh:cordoned_source:info
-        unless on (target_node) netmesh:cordoned_target:info
-      for: 2m
-      labels:
-        severity: critical
-      annotations:
-        summary: "{{ $labels.mesh }} mesh: {{ $labels.source_node }} -> {{ $labels.target_node }} losing most pings"
-        description: "More than half the pings from {{ $labels.source_node }} to {{ $labels.target_node }} over the {{ $labels.mesh }} network have gone unanswered for 2m."
     - alert: NetmeshProberDown
       expr: |
         up{job="netmesh"} == 0
