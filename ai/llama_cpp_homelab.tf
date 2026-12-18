@@ -48,6 +48,15 @@ locals {
     "-b", "2048",
     # homelab's Ryzen 7 2700X has 8 cores, shared with everything else here.
     "-t", "8",
+    # Not MTP (--spec-type draft-mtp, the layer built into these files).
+    # Measured 2026-12-15 on build 13326, idle node, tok/s code / prose /
+    # after a 23K prompt, prompt reading:
+    #   off                       35.5 / 34.3 / 30.2, 442
+    #   --spec-draft-n-max 1      37.9 / 31.5 / 30.9, 415
+    #   --spec-draft-n-max 2      39.5 / 29.9 / 29.1, 417
+    # Each verify step needs the experts of every drafted token, read from
+    # RAM over PCIe 3, so prose (lower acceptance, ~50%) loses what code
+    # gains. VRAM was not the limit: +128MiB at depth 2.
     "--jinja",
     "--metrics",
   ]
@@ -134,17 +143,30 @@ resource "kubernetes_deployment_v1" "llama_cpp_homelab" {
             set -e
             apk add --no-cache aria2 coreutils >/dev/null
             cd /models
-            B=https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937d87d799be9a10fa30732ee31432c/UD-IQ4_XS
+            # 3260a77d (2026-12-09): shard 1 carries Qwen's Dec 7 MTP layer;
+            # shard 2 (the n-gram table) is unchanged since 85a51187.
+            B=https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ4_XS
+            # A file is kept only if it has the pinned hash: checked once and
+            # recorded in <file>.sha256, so a new pin replaces the old file.
             get() {
-              [ -f "$1" ] && return 0
+              [ -f "$1" ] && [ "$(cat "$1.sha256" 2>/dev/null)" = "$2" ] && return 0
+              if [ -f "$1" ]; then
+                echo "checking $1"
+                if echo "$2  $1" | sha256sum -c; then
+                  echo "$2" > "$1.sha256"
+                  return 0
+                fi
+                rm -f "$1" "$1.sha256"
+              fi
               echo "downloading $1"
               aria2c -x8 -s8 -k1M -c --max-tries=20 --retry-wait=10 \
                 --file-allocation=none --summary-interval=30 \
                 --console-log-level=warn -o "$1.part" "$B/$1"
               echo "$2  $1.part" | sha256sum -c
               mv "$1.part" "$1"
+              echo "$2" > "$1.sha256"
             }
-            get Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf 513d029c8c267ee07c9d6742dd9958629bb73d4046604524ce3a6734b813120c
+            get Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf 9ac1d6d207656af457571f7acd06896f0af1a71c40cd14ea1c99d2c1d2bd1832
             get Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf 419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4
           EOT
           ]
@@ -159,8 +181,10 @@ resource "kubernetes_deployment_v1" "llama_cpp_homelab" {
 
         container {
           name = "llama-cpp"
-          # server-cuda12 as of 2026-12-04 (build 12977, commit 1579b0254).
-          image   = "ghcr.io/ggml-org/llama.cpp@sha256:e401af28fa80f68225d6190cec7e7d4c2743bb14cbfa0ec201a36abf12a4a620"
+          # server-cuda12 as of 2026-12-15 (build 13326, commit 0da2b846):
+          # has the qwen4exp MTP fix (#33778), not yet #34202 (the draft
+          # context sharing the target's compute buffers, ~650MiB less VRAM).
+          image   = "ghcr.io/ggml-org/llama.cpp@sha256:975f38f9d9eebbd53c0c0eeb76f9c1589683ac2bc659173836c79fcd0c5b0f10"
           command = ["/app/llama-server"]
           args    = local.llama_cpp_homelab_args
 
