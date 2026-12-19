@@ -92,11 +92,17 @@ class GuardNoPinShrinkTest(unittest.TestCase):
         self.assert_passes(PINS, early=False)
 
     def test_a_dropped_pin_still_refuses_to_shrink(self):
-        # The SME-465 refusal, message unchanged.
+        # The SME-465 refusal, message unchanged, at BOTH call sites
+        # (round-1 nit: the late call's wording was pinned by no test).
         self.write(PINS)
         err = self.run_guard(PINS[:-1], early=True)
         self.assertIn("refusing to shrink", err)
         self.assertIn(PINS[-1], err)
+        self.assertIn("no provider block", err)
+        late = self.run_guard(PINS[:-1], early=False)
+        self.assertIn("refusing to shrink", late)
+        self.assertIn(PINS[-1], late)
+        self.assertIn("not github-hosted", late)
 
     def test_the_scripts_own_direct_only_output_passes_both_calls(self):
         # write_tfrc's zero-pin output, re-read warm (early) and late with
