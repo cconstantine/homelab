@@ -50,6 +50,15 @@ API = "https://api.github.com"
 UA = "smelt-deployer-tf-provider-mirror (SME-465)"
 TIMEOUT = 30
 
+# SME-469: a non-empty config whose include list cannot be read as a pin set
+# — no parseable list at all, or one that yields no pins it can name (a
+# single-quoted HCL list, round-1 Low 1). Used by both refuse branches.
+CANNOT_PARSE = ("%s is non-empty but its filesystem_mirror include list cannot "
+                "be parsed — refusing to read it as pinning nothing (a damaged "
+                "pin set must never shrink silently, SME-469). Inspect it; if "
+                "replacing it is intended, delete %s and re-run — this script "
+                "never deletes anything.")
+
 
 def fail(msg):
     sys.stderr.write("tf_provider_mirror: ERROR: %s\n" % msg)
@@ -245,6 +254,12 @@ def guard_no_pin_shrink(config, keep, early=False):
     m = re.search(r"include\s*=\s*\[(.*?)\]", text, re.S)
     if m:
         old_pins = set(re.findall(r'"([^"]+)"', m.group(1)))
+        if m.group(1).strip() and not old_pins:
+            # SME-469 round-1 Low 1: a non-empty list that yields no pin the
+            # guard can name (single-quoted HCL strings are the realistic
+            # shape) is as unreadable as a missing one — zero extracted pins
+            # must never be read as zero pinned. Refuse with the same posture.
+            fail(CANNOT_PARSE % (config, config))
     elif not text.strip():
         old_pins = set()          # empty file: nothing pinned; replaced on write
     elif _is_direct_only(text):
@@ -253,11 +268,7 @@ def guard_no_pin_shrink(config, keep, early=False):
         # SME-469: non-empty, no parseable include list, not our own direct {}
         # shape — a damaged or hand-edited config. Blindly rewriting it could
         # shrink a pin set nobody can see; refuse instead, before any network.
-        fail("%s is non-empty but its filesystem_mirror include list cannot be "
-             "parsed — refusing to read it as pinning nothing (a damaged pin set "
-             "must never shrink silently, SME-469). Inspect it; if replacing it "
-             "is intended, delete %s and re-run — this script never deletes "
-             "anything." % (config, config))
+        fail(CANNOT_PARSE % (config, config))
     dropped = sorted(old_pins - set(keep))
     if dropped:
         if early:

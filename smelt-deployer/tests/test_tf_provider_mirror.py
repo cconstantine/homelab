@@ -134,6 +134,31 @@ class GuardNoPinShrinkTest(unittest.TestCase):
     def test_garbage_text_fails_cannot_be_parsed(self):
         self.assert_refused_unparseable("hello\n")
 
+    def test_single_quoted_include_list_fails_cannot_be_parsed(self):
+        # Round-1 Low 1: single-quoted strings are valid HCL native syntax;
+        # a non-empty list that yields no double-quoted pin is as unreadable
+        # as a missing one, and zero extracted pins must never read as zero
+        # pinned. Red until matched-but-empty also refuses.
+        self.assert_refused_unparseable(self.write(PINS).replace('"', "'"))
+
+    def test_mixed_quote_list_guards_the_readable_half_and_records_the_gap(self):
+        # Round-1 Low 1, residual scope per the reviewer's measured one-liner
+        # (the stricter variant was rejected: it re-words the documented
+        # `]`-eaten shrink measurement). Single-quoted entries stay invisible
+        # to the extractor — but the double-quoted half still guards a shrink:
+        text = self.write(PINS)
+        for pin in PINS[1:]:
+            text = text.replace('"%s"' % pin, "'%s'" % pin)
+        self.put(text)
+        err = self.run_guard([], early=False)
+        self.assertIn("refusing to shrink", err)
+        self.assertIn(PINS[0], err)
+        # ...and a keep covering only the visible half passes, silently
+        # dropping the single-quoted pins: the recorded residual (self-heals
+        # on the next clean rewrite; deploy-setup.sh's count check is the
+        # rc-0 backstop). A stricter extractor reddens this line on purpose.
+        self.assert_passes([PINS[0]], early=True)
+
 
 if __name__ == "__main__":
     unittest.main()
