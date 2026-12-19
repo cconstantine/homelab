@@ -138,6 +138,13 @@ locals {
   # Mounted at the same path in the runner and dind containers, so a job can
   # bind-mount it into its own containers. Runners with host_storage get one.
   ci_cache_path = "/home/runner/ci-cache"
+
+  # Which node a run landed on, for every runner container: smelt's CI prints
+  # it and puts it in its test-time artifacts' names (SME-1230).
+  node_env = [
+    { name = "NODE_NAME", valueFrom = { fieldRef = { fieldPath = "spec.nodeName" } } },
+    { name = "NODE_IP", valueFrom = { fieldRef = { fieldPath = "status.hostIP" } } },
+  ]
 }
 
 resource "kubernetes_secret" "arc_github_pat" {
@@ -395,7 +402,7 @@ resource "helm_release" "arc_runner_set" {
                 name  = "RUNNER_WAIT_FOR_DOCKER_IN_SECONDS"
                 value = "120"
               }
-            ], each.value.host_storage != null ? [{ name = "CI_CACHE_DIR", value = local.ci_cache_path }] : [])
+            ], local.node_env, each.value.host_storage != null ? [{ name = "CI_CACHE_DIR", value = local.ci_cache_path }] : [])
             volumeMounts = concat([
               { name = "work", mountPath = "/home/runner/_work" },
               { name = "dind-sock", mountPath = "/var/run" },
@@ -472,6 +479,7 @@ resource "helm_release" "arc_runner_set_smelt_light" {
           name    = "runner"
           image   = "ghcr.io/actions/actions-runner:latest"
           command = ["/home/runner/run.sh"]
+          env     = local.node_env
           resources = {
             requests = { cpu = "500m", memory = "1Gi" }
             limits   = { memory = "2Gi" }
