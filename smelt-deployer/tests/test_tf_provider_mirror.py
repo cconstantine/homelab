@@ -1,0 +1,139 @@
+"""Tests for tf_provider_mirror.py's guard_no_pin_shrink (SME-469): a non-empty
+config whose filesystem_mirror include list cannot be parsed is refused, not
+read as "nothing pinned"; the script's own shapes keep passing.
+
+    python3 -I -m unittest discover -s smelt-deployer/tests -v
+"""
+
+import contextlib
+import io
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import tf_provider_mirror  # noqa: E402
+
+# Three github-hosted sources shaped like the real ones the script pins.
+PINS = [
+    "registry.terraform.io/cloudflare/cloudflare",
+    "registry.terraform.io/gavinbunney/kubectl",
+    "registry.terraform.io/ryanwholey/pihole",
+]
+HEADER = ("# written by smelt-deployer/tf_provider_mirror.py (SME-465); re-run "
+          "the script, do not edit\n")
+
+
+class GuardNoPinShrinkTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.config = os.path.join(self.tmp, "deploy.tfrc")
+        self.mirror = os.path.join(self.tmp, "tf-mirror")
+
+    # -- helpers --------------------------------------------------------
+
+    def write(self, sources):
+        """Build a config with the real writer; return its text."""
+        tf_provider_mirror.write_tfrc(self.config, self.mirror, sources)
+        return self.read()
+
+    def put(self, text):
+        with open(self.config, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def read(self):
+        with open(self.config, encoding="utf-8") as f:
+            return f.read()
+
+    def run_guard(self, keep, early):
+        """The guard must exit 1; return its stderr text."""
+        err = io.StringIO()
+        with self.assertRaises(SystemExit) as cm, contextlib.redirect_stderr(err):
+            tf_provider_mirror.guard_no_pin_shrink(self.config, keep, early=early)
+        self.assertEqual(cm.exception.code, 1)
+        return err.getvalue()
+
+    def assert_passes(self, keep, early):
+        """The guard must return quietly, writing nothing to stderr."""
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            tf_provider_mirror.guard_no_pin_shrink(self.config, keep, early=early)
+        self.assertEqual(err.getvalue(), "")
+
+    def assert_refused_unparseable(self, text):
+        """Both guard calls refuse `text` with `cannot be parsed`, and the
+        refused config is left byte-identical (the script never deletes)."""
+        self.put(text)
+        before = self.read()
+        for early in (True, False):
+            err = self.run_guard(PINS if early else [], early=early)
+            self.assertIn("cannot be parsed", err, "early=%s: %s" % (early, err))
+            self.assertIn("never deletes", err, "early=%s: %s" % (early, err))
+        self.assertEqual(self.read(), before)
+
+    # -- shapes that must pass (and did before the fix) -----------------
+
+    def test_absent_config_passes_both_guard_calls(self):
+        self.assert_passes(PINS, early=True)
+        self.assert_passes([], early=False)
+
+    def test_warm_rerun_with_a_keep_superset_of_pins_is_silent(self):
+        self.write(PINS)
+        self.assert_passes(PINS + ["registry.terraform.io/hashicorp/null"],
+                           early=True)
+        self.assert_passes(PINS, early=False)
+
+    def test_a_dropped_pin_still_refuses_to_shrink(self):
+        # The SME-465 refusal, message unchanged.
+        self.write(PINS)
+        err = self.run_guard(PINS[:-1], early=True)
+        self.assertIn("refusing to shrink", err)
+        self.assertIn(PINS[-1], err)
+
+    def test_the_scripts_own_direct_only_output_passes_both_calls(self):
+        # write_tfrc's zero-pin output, re-read warm (early) and late with
+        # keep=[]: the one legitimate non-empty config with no include list.
+        self.write([])
+        self.assert_passes(PINS, early=True)
+        self.assert_passes([], early=False)
+
+    def test_empty_and_whitespace_only_configs_pass(self):
+        # The ticket scopes the guard to a non-empty config (PM decision).
+        for text in ("", "   \n\t\n"):
+            self.put(text)
+            self.assert_passes(PINS, early=True)
+            self.assert_passes([], early=False)
+
+    def test_direct_only_shape_with_blank_and_comment_lines_passes(self):
+        # The shape check normalizes whitespace and strips # comments.
+        self.put(HEADER + "\n# a comment\nprovider_installation {\n\n"
+                          "  direct {}\n\n}\n")
+        self.assert_passes(PINS, early=True)
+        self.assert_passes([], early=False)
+
+    # -- tampered shapes that must refuse (the SME-469 red set) ---------
+
+    def test_truncated_at_include_fails_cannot_be_parsed(self):
+        text = self.write(PINS)
+        cut = text.index("include = [") + len("include = [")
+        self.assert_refused_unparseable(text[:cut])
+
+    def test_eaten_include_keyword_with_pins_listed_fails_cannot_be_parsed(self):
+        # The reviewer's shape: pins still listed, keyword unparseable.
+        tampered = self.write(PINS).replace("include = [", "includeX = [", 1)
+        self.assertIn("includeX = [", tampered)
+        self.assert_refused_unparseable(tampered)
+
+    def test_comment_only_residue_fails_cannot_be_parsed(self):
+        self.assert_refused_unparseable(HEADER)
+
+    def test_garbage_text_fails_cannot_be_parsed(self):
+        self.assert_refused_unparseable("hello\n")
+
+
+if __name__ == "__main__":
+    unittest.main()
