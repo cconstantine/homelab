@@ -249,7 +249,12 @@ def guard_no_pin_shrink(config, keep, early=False):
             text = f.read()
     except FileNotFoundError:
         return
-    except OSError as e:
+    except (OSError, UnicodeDecodeError) as e:
+        # SME-469 round-1 Low 2: a non-UTF-8 config raised UnicodeDecodeError
+        # (a ValueError, not an OSError) and escaped as a raw traceback — pre-
+        # existing on master, rc 1 and file intact either way. House-style
+        # clean ERROR now, same stop-and-report posture: refused before any
+        # network, the script deletes nothing.
         fail("cannot read %s to check for a pin shrink: %s" % (config, e))
     m = re.search(r"include\s*=\s*\[(.*?)\]", text, re.S)
     if m:

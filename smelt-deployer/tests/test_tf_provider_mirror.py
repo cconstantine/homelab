@@ -45,6 +45,10 @@ class GuardNoPinShrinkTest(unittest.TestCase):
         with open(self.config, "w", encoding="utf-8") as f:
             f.write(text)
 
+    def put_bytes(self, raw):
+        with open(self.config, "wb") as f:
+            f.write(raw)
+
     def read(self):
         with open(self.config, encoding="utf-8") as f:
             return f.read()
@@ -158,6 +162,19 @@ class GuardNoPinShrinkTest(unittest.TestCase):
         # on the next clean rewrite; deploy-setup.sh's count check is the
         # rc-0 backstop). A stricter extractor reddens this line on purpose.
         self.assert_passes([PINS[0]], early=True)
+
+    def test_non_utf8_config_fails_clean_with_the_house_error(self):
+        # Round-1 Low 2 (pre-existing on master): UnicodeDecodeError is a
+        # ValueError, so it escaped the guard's except OSError as a raw
+        # traceback — rc 1 and file intact either way (fails safe), but
+        # every other read in this script reports through the house ERROR.
+        junk = b"\xff\xfe# written by \x80 not utf-8\n"
+        self.put_bytes(junk)
+        err = self.run_guard(PINS, early=True)
+        self.assertIn("cannot read", err)
+        self.assertIn("codec can't decode", err)
+        with open(self.config, "rb") as f:
+            self.assertEqual(f.read(), junk)   # refused, never touched
 
 
 if __name__ == "__main__":
