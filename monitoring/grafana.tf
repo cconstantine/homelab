@@ -89,7 +89,7 @@ resource "kubernetes_deployment" "grafana" {
 
           resources {
             requests = {
-              cpu    = "40m"
+              cpu    = "100m"
               memory = "1728Mi"
             }
             limits = {

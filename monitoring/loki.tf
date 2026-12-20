@@ -127,7 +127,7 @@ resource "kubernetes_deployment" "loki" {
 
           resources {
             requests = {
-              cpu    = "20m"
+              cpu    = "1"
               memory = "512Mi"
             }
             limits = {

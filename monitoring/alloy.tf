@@ -72,7 +72,8 @@ resource "kubernetes_daemonset" "alloy" {
       spec {
         service_account_name = kubernetes_service_account.alloy.metadata.0.name
 
-        # Runs on every node, including ryzen (tainted dedicated=strata).
+        # Runs on every node, including ryzen (tainted dedicated=strata
+        # while Strata runs there).
         toleration {
           key      = "dedicated"
           operator = "Equal"
@@ -113,7 +114,7 @@ resource "kubernetes_daemonset" "alloy" {
 
           resources {
             requests = {
-              cpu    = "10m"
+              cpu    = "250m"
               memory = "96Mi"
             }
             limits = {

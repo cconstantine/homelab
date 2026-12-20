@@ -29,7 +29,7 @@ resource "kubernetes_deployment" "blackbox_exporter" {
 
           resources {
             requests = {
-              cpu    = "10m"
+              cpu    = "100m"
               memory = "32Mi"
             }
             limits = {

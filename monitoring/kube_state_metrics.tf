@@ -116,7 +116,7 @@ resource "kubernetes_deployment" "kube_state_metrics" {
 
           resources {
             requests = {
-              cpu    = "10m"
+              cpu    = "100m"
               memory = "64Mi"
             }
             limits = {

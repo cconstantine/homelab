@@ -130,7 +130,7 @@ resource "kubernetes_deployment" "alertmanager" {
 
           resources {
             requests = {
-              cpu    = "5m"
+              cpu    = "50m"
               memory = "64Mi"
             }
             limits = {

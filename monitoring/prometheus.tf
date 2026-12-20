@@ -309,7 +309,7 @@ resource "kubernetes_stateful_set" "prometheus" {
 
           resources {
             requests = {
-              cpu    = "100m"
+              cpu    = "2"
               memory = "2Gi"
             }
             limits = {

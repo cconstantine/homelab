@@ -140,7 +140,7 @@ resource "kubernetes_daemonset" "netmesh" {
 
           resources {
             requests = {
-              cpu    = "10m"
+              cpu    = "250m"
               memory = "32Mi"
             }
             limits = {

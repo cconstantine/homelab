@@ -106,7 +106,7 @@ resource "kubernetes_daemonset" "gpu_exporter_discrete" {
 
           resources {
             requests = {
-              cpu    = "10m"
+              cpu    = "100m"
               memory = "48Mi"
             }
             limits = {

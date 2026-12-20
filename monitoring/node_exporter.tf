@@ -24,7 +24,8 @@ resource "kubernetes_daemonset" "node_exporter" {
         host_network = true
         host_pid     = true
 
-        # Runs on every node, including ryzen (tainted dedicated=strata).
+        # Runs on every node, including ryzen (tainted dedicated=strata
+        # while Strata runs there).
         toleration {
           key      = "dedicated"
           operator = "Equal"
@@ -36,7 +37,10 @@ resource "kubernetes_daemonset" "node_exporter" {
 
           resources {
             requests = {
-              cpu    = "10m"
+              # It uses far less, but has to answer within Prometheus's 10 s
+              # on a full node. With every thread of ryzen busy (2026-12-19),
+              # scrapes succeeded 0/5 at 10m and 100m, 3/5 at 250m, 5/5 at 500m.
+              cpu    = "500m"
               memory = "48Mi"
             }
             limits = {
