@@ -13,6 +13,9 @@ resource "kubernetes_config_map" "gpu_exporter_script_discrete" {
 
       gpu_util     = Gauge('gpu_utilization',         'GPU utilization 0-1',        ['gpu'])
       gpu_mem_util = Gauge('gpu_memory_utilization',  'GPU memory utilization 0-1', ['gpu'])
+      # How full the memory is; gpu_memory_utilization is how busy it is.
+      gpu_mem_used  = Gauge('gpu_memory_used_bytes',  'GPU memory used',            ['gpu'])
+      gpu_mem_total = Gauge('gpu_memory_total_bytes', 'GPU memory size',            ['gpu'])
       gpu_temp     = Gauge('gpu_temperature_celsius', 'GPU temperature',            ['gpu'])
       gpu_power    = Gauge('gpu_power_milliwatts',    'GPU power draw mW',          ['gpu'])
       gpu_fan      = Gauge('gpu_fan_speed_ratio',     'GPU fan speed 0-1',          ['gpu'])
@@ -25,6 +28,9 @@ resource "kubernetes_config_map" "gpu_exporter_script_discrete" {
               util = pynvml.nvmlDeviceGetUtilizationRates(h)
               gpu_util.labels(gpu=label).set(util.gpu / 100.0)
               gpu_mem_util.labels(gpu=label).set(util.memory / 100.0)
+              mem = pynvml.nvmlDeviceGetMemoryInfo(h)
+              gpu_mem_used.labels(gpu=label).set(mem.used)
+              gpu_mem_total.labels(gpu=label).set(mem.total)
               gpu_temp.labels(gpu=label).set(pynvml.nvmlDeviceGetTemperature(h, pynvml.NVML_TEMPERATURE_GPU))
               try:
                   gpu_power.labels(gpu=label).set(pynvml.nvmlDeviceGetPowerUsage(h))
