@@ -1,5 +1,6 @@
-# Strata (https://github.com/Niko1221/Strata) on ryzen, replacing
-# llama-cpp-ryzen (scaled to 0 in llama_cpp.tf) for Qwen3.8-Flash-Next.
+# Strata (https://github.com/Niko1221/Strata) on ryzen, for
+# Qwen3.8-Flash-Next. Scaled to 0 while llama-cpp-ryzen has the GPU: see
+# ryzen_server in llama_cpp.tf.
 # Strata is an inference engine built for this one MoE: it keeps the hot
 # experts in VRAM (pre-filled from a routing profile), computes the misses on
 # the CPU, and drafts tokens with the model's MTP layer. Same R9700, same
@@ -309,7 +310,7 @@ resource "kubernetes_deployment_v1" "strata_ryzen" {
     namespace = kubernetes_namespace.namespace.metadata.0.name
   }
   spec {
-    replicas = 1
+    replicas = local.ryzen_server == "strata" ? 1 : 0 # ryzen_server: llama_cpp.tf
     strategy {
       type = "Recreate"
     }
@@ -321,8 +322,11 @@ resource "kubernetes_deployment_v1" "strata_ryzen" {
 
     template {
       metadata {
+        # For the "LLM servers" Grafana dashboard; see llama_cpp.tf.
         labels = {
-          name = "strata-ryzen"
+          name       = "strata-ryzen"
+          llm_engine = "strata"
+          llm_model  = lower(local.strata_flash_next ? "qwen3.8-flash-next-${local.strata_model}" : local.strata_model)
         }
       }
       spec {

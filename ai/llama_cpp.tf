@@ -1,11 +1,10 @@
 # llama.cpp server on ryzen, replacing ollama-ryzen (scaled to 0 in
-# ollama.tf). Itself replaced by strata-ryzen (strata.tf) for flash-next and
-# scaled to 0 -- the two can't share the R9700's VRAM. Kept as the fallback,
-# and for the small classification models Strata doesn't run. Uses the
-# upstream ggml-org ROCm image on ryzen's Radeon AI PRO R9700 (32GB,
-# gfx1201) -- the ROCm userspace ships in the image, so the host only needs
-# the amdgpu kernel driver. The GPU is exposed as amd.com/r9700 by
-# amd-device-plugin.
+# ollama.tf). Serves Muse Glimmer 1.5. It can't share the R9700's VRAM with
+# strata-ryzen (strata.tf, for flash-next), so only one of them runs: see
+# ryzen_server. Uses the upstream ggml-org ROCm image on ryzen's Radeon AI
+# PRO R9700 (32GB, gfx1201) -- the ROCm userspace ships in the image, so the
+# host only needs the amdgpu kernel driver. The GPU is exposed as
+# amd.com/r9700 by amd-device-plugin.
 #
 # ROCm vs Vulkan (server-vulkan), flash-next, 2.5k-token prompt, 256 gen:
 #   vulkan  ~589 tok/s prompt, 24.8 tok/s gen, ~15s model load
@@ -13,6 +12,12 @@
 # Vulkan also pins CPU-resident weights as GTT (~47GB); ROCm doesn't.
 
 locals {
+  # Which server has ryzen's R9700: "strata" (strata.tf) or "llama-cpp" (this
+  # file, serving llama_cpp_model). The other is scaled to 0. To switch, change
+  # this and apply -target=module.ai; the incoming pod stays Pending until the
+  # outgoing one is gone, because their memory requests don't fit together.
+  ryzen_server = "llama-cpp"
+
   # Which model llama-cpp-ryzen serves. Flip llama_cpp_model and re-apply.
   #
   #   flash-next     Qwen3.8-Flash-Next UD-Q3_K_XL (~90GB, ~4B active, hybrid
@@ -65,12 +70,74 @@ locals {
   #                  only worth it if even qwen3-1.7b can't keep up, and
   #                  needs the most careful prompt/few-shot tuning to stay
   #                  "accurate enough".
-  llama_cpp_model = "flash-next"
+  #
+  #   muse-glimmer-1.5  Meta's Muse Glimmer 1.5, 30B dense, its own
+  #                  quantization-aware-trained INT4 file (15.7GB) plus the
+  #                  1.9GB DFlash2 draft model. All in VRAM. Picked over
+  #                  Strata's flash-next on 2026-12-19: three runs each of
+  #                  evals/crashkv in smelt scored 100/100/100 in 17-22 min
+  #                  (flash-next: 93/100/100 in 41-50), at the same ~59
+  #                  tok/s but with half the tokens. Reads prompts 2-3x
+  #                  slower. Text only: the repo's mmproj isn't loaded.
+  llama_cpp_model = "muse-glimmer-1.5"
 
   llama_cpp_models = {
     flash-next = {
       hf_path = "unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/UD-Q3_K_XL"
       files   = [for i in range(1, 4) : "Qwen3.8-Flash-Next-UD-Q3_K_XL-0000${i}-of-00003.gguf"]
+    }
+    "muse-glimmer-1.5" = {
+      hf_path = "meta-models/Muse-Glimmer-1.5-30B-GGUF/resolve/916bf4e6737f6e99751310a7d4c569f21da516aa"
+      files = [
+        "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+        "dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+      ]
+      # Checked after a download; optional for the other models.
+      sha256 = {
+        "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"        = "ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91"
+        "dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf" = "f60ab6dee1087d830cea161e8b9aa0190fe4e1dd857a78caa892aa2664f461d2"
+      }
+      # Swept 2026-12-19 on the R9700 (evals/crashkv/harness/sweep.py).
+      #
+      # Context: only 13 of the 52 layers keep all of it, so 1M tokens of
+      # q8_0 K/V fit, at 26.4 of 32GB. Facts buried in a prompt were all found
+      # at 250K, 511K and 743K tokens. Reading is what limits it (tok/s):
+      #   945 at 88K, 675 over a fresh 250K (6 min), 366 from there to 511K
+      #   (18 min in all), 254 on to 743K. Decode hardly changes (33-40).
+      # Slots, each with its own 30K context, tok/s each / together:
+      #   1: 47 / 47    2: 34 / 66    3: 24 / 68
+      # Three slots add little speed over two, but let a third workload run
+      # instead of queueing. Each may grow to 512K; the three share the 1M
+      # pool, so they can't all be that long at once.
+      parallel = 3
+      ctx_size = 1048576
+      args = [
+        "--n-gpu-layers", "99",
+        "--kv-unified",
+        "--kv-unified-per-slot", "524288",
+        # Conversations that lose their slot wait in RAM rather than being
+        # read again. The default 8GiB holds few long ones.
+        "--cache-ram", "32768",
+        # Not a bigger --ubatch-size: 1024 to 4096 read prompts within 3% of
+        # the default 512, for up to 3.8GB more VRAM.
+        #
+        # Drafting, tok/s thinking / writing code (runs vary by ~7%):
+        #   off 32 / 32    n-max 3: 48 / 65    7: 48 / 83    15: 48 / 111
+        #   15, probabilistic: 52 / 108
+        "--model-draft", "/models/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+        "--spec-type", "draft-dflash2",
+        "--spec-draft-n-max", "15",
+        "--spec-draft-sampling", "probabilistic",
+        "--spec-draft-ngl", "99",
+        # Meta's sampling defaults, for clients that send none. It gives no
+        # min-p; llama.cpp's own default isn't 0.
+        "--temp", "1.0",
+        "--top-p", "0.95",
+        "--top-k", "64",
+        "--min-p", "0",
+        # Reasoning effort is left at the chat template's default, xhigh. A
+        # request can send reasoning_effort: low, medium, high or xhigh.
+      ]
     }
     qwen3-235b = {
       hf_path = "unsloth/Qwen3-235B-A22B-GGUF/resolve/main/Q4_K_M"
@@ -96,8 +163,8 @@ locals {
   # requests via continuous batching instead of the single-stream setup
   # flash-next needed. Ignored (harmlessly) if flash-next/qwen3-235b are
   # selected, though those don't fit VRAM well enough to benefit anyway.
-  llama_cpp_parallel = contains(["qwen3-4b", "qwen3-1.7b", "qwen3-0.6b"], local.llama_cpp_model) ? 32 : 1
-  llama_cpp_ctx_size = contains(["qwen3-4b", "qwen3-1.7b", "qwen3-0.6b"], local.llama_cpp_model) ? 32768 : 262144
+  llama_cpp_parallel = contains(["qwen3-4b", "qwen3-1.7b", "qwen3-0.6b"], local.llama_cpp_model) ? 32 : try(local.llama_cpp_m.parallel, 1)
+  llama_cpp_ctx_size = contains(["qwen3-4b", "qwen3-1.7b", "qwen3-0.6b"], local.llama_cpp_model) ? 32768 : try(local.llama_cpp_m.ctx_size, 262144)
 
   # smelt's llama.cpp provider has this exact alias registered as its
   # model (see smelt's /providers page) -- keep it stable across a model
@@ -128,7 +195,7 @@ locals {
   # other large MoEs in the map above (qwen3-235b doesn't fit this box at
   # all regardless; nothing else here is a comparable size) -- re-sweep
   # before reusing these values for a different model.
-  llama_cpp_offload_args = local.llama_cpp_model == "flash-next" ? ["--n-gpu-layers", "99", "--n-cpu-moe", "40", "--moe-cache-mib", "10500"] : []
+  llama_cpp_offload_args = local.llama_cpp_model == "flash-next" ? ["--n-gpu-layers", "99", "--n-cpu-moe", "40", "--moe-cache-mib", "10500"] : try(local.llama_cpp_m.args, [])
 }
 
 resource "kubernetes_ingress_v1" "llama_cpp_ryzen" {
@@ -208,8 +275,7 @@ resource "kubernetes_deployment_v1" "llama_cpp_ryzen" {
     namespace = kubernetes_namespace.namespace.metadata.0.name
   }
   spec {
-    # Scaled to 0 for strata-ryzen (strata.tf), which needs the whole GPU.
-    replicas = 0
+    replicas = local.ryzen_server == "llama-cpp" ? 1 : 0
     strategy {
       type = "Recreate"
     }
@@ -221,8 +287,14 @@ resource "kubernetes_deployment_v1" "llama_cpp_ryzen" {
 
     template {
       metadata {
+        # llm_engine and llm_model put a server on the "LLM servers" Grafana
+        # dashboard, which finds servers by them and names none itself
+        # (monitoring/dashboards/gen_llm.py). Any new one needs both, and the
+        # annotations below so Prometheus scrapes it.
         labels = {
-          name = "llama-cpp-ryzen"
+          name       = "llama-cpp-ryzen"
+          llm_engine = "llama.cpp"
+          llm_model  = local.llama_cpp_alias
         }
         annotations = {
           prometheus_io_scrape = "true"
@@ -270,8 +342,15 @@ resource "kubernetes_deployment_v1" "llama_cpp_ryzen" {
               echo "downloading $f"
               aria2c -x8 -s8 -k1M -c --max-tries=20 --retry-wait=10 \
                 --file-allocation=none --summary-interval=30 \
-                -d /models -o "$f" \
+                -d /models -o "$f.part" \
                 "https://huggingface.co/${local.llama_cpp_m.hf_path}/$f"
+              case "$f" in
+              %{for f, h in try(local.llama_cpp_m.sha256, {})~}
+              "${f}") echo "${h}  /models/$f.part" | sha256sum -c ;;
+              %{endfor~}
+              *) ;;
+              esac
+              mv "/models/$f.part" "/models/$f"
             done
           EOT
           ]
@@ -285,9 +364,10 @@ resource "kubernetes_deployment_v1" "llama_cpp_ryzen" {
         }
 
         container {
-          name              = "llama-cpp"
-          image_pull_policy = "Always"
-          image             = "ghcr.io/ggml-org/llama.cpp:server-rocm"
+          name = "llama-cpp"
+          # server-rocm as of 2026-12-19 (build 13499, commit 79513e8f), pinned
+          # so an eval's runs all use one build. Has draft-dflash2.
+          image = "ghcr.io/ggml-org/llama.cpp@sha256:34c9379f029047be76ce61ec95fc56656b46cf297564587904715d05dc5ad2b0"
 
           args = concat([
             "-m", "/models/${local.llama_cpp_model_0}",

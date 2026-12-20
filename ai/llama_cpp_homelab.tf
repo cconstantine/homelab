@@ -21,9 +21,10 @@
 # detections go from ~5 to ~8-9 ms with nothing skipped.
 
 locals {
+  llama_cpp_homelab_alias = "qwen4-35b-a3b"
   llama_cpp_homelab_args = [
     "-m", "/models/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
-    "--alias", "qwen4-35b-a3b",
+    "--alias", local.llama_cpp_homelab_alias,
     "--host", "0.0.0.0",
     "--port", "8080",
     # 128K. Against 64K it costs ~1.4GB of VRAM (K/V and larger work
@@ -121,8 +122,11 @@ resource "kubernetes_deployment_v1" "llama_cpp_homelab" {
 
     template {
       metadata {
+        # For the "LLM servers" Grafana dashboard; see llama_cpp.tf.
         labels = {
-          name = "llama-cpp-homelab"
+          name       = "llama-cpp-homelab"
+          llm_engine = "llama.cpp"
+          llm_model  = local.llama_cpp_homelab_alias
         }
         annotations = {
           prometheus_io_scrape = "true"
