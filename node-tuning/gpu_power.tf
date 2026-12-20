@@ -13,10 +13,14 @@
 #     drew 90-117 W, bound by homelab's CPU and RAM, not the GPU. 150 W
 #     leaves room for a Jellyfin transcode on top without stacking more.
 #
+# The R9700 is back at its 300 W default since 2026-12-20, because homelab's
+# LLM server is off (replicas in ai/llama_cpp_homelab.tf). Put it back to 210
+# before turning that on again.
+#
 # Each pod sets the cap, then sets it again every 5 minutes: a GPU reset or
 # driver reload puts the default back.
 locals {
-  r9700_power_cap_w = 210
+  r9700_power_cap_w = 300
   rtx_power_cap_w   = 150
 }
 
