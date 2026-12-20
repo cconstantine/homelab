@@ -10,7 +10,12 @@ resource "kubernetes_labels" "ryzen_gpu" {
   }
 }
 
-# ryzen is the Strata box: it needs the whole R9700 and, at 256K context,
+variable "ryzen_server" {
+  description = "Which LLM server has ryzen's R9700: strata or llama-cpp."
+  type        = string
+}
+
+# Only while Strata runs on ryzen: it needs the whole R9700 and, at 256K context,
 # ~70GB of its 93GB RAM. A smelt sandbox (8Gi limit, no request) landing
 # here could push it into the reclaim stalls that abort the engine, so only
 # pods that tolerate dedicated=strata are scheduled here. Running pods
@@ -18,6 +23,7 @@ resource "kubernetes_labels" "ryzen_gpu" {
 # ryzen's svclb-traefik is ever recreated, 192.168.8.217 stops answering on
 # 80/443 (the other nodes still do).
 resource "kubernetes_node_taint" "ryzen" {
+  count = var.ryzen_server == "strata" ? 1 : 0
   metadata {
     name = "ryzen"
   }
@@ -75,7 +81,7 @@ resource "kubernetes_daemonset" "r9700_device_plugin" {
           "amd.com/gpu.type" = "r9700"
         }
 
-        # ryzen is tainted dedicated=strata (kubernetes_node_taint.ryzen above).
+        # For kubernetes_node_taint.ryzen above.
         toleration {
           key      = "dedicated"
           operator = "Equal"

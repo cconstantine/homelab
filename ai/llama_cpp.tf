@@ -14,7 +14,8 @@
 locals {
   # Which server has ryzen's R9700: "strata" (strata.tf) or "llama-cpp" (this
   # file, serving llama_cpp_model). The other is scaled to 0. To switch, change
-  # this and apply -target=module.ai; the incoming pod stays Pending until the
+  # this and apply -target=module.ai -target=module.amd_device_plugin (which
+  # taints ryzen for Strata); the incoming pod stays Pending until the
   # outgoing one is gone, because their memory requests don't fit together.
   ryzen_server = "llama-cpp"
 
@@ -110,6 +111,19 @@ locals {
       # instead of queueing. Each may grow to 512K; the three share the 1M
       # pool, so they can't all be that long at once.
       parallel = 3
+      # All in VRAM, so the rest of ryzen is open to other pods.
+      #
+      # CPU: it only uses 2 cores, but one thread has to run all the time, and
+      # on this kernel a request acts as a share of every core rather than as
+      # whole cores. Tok/s thinking / writing code, with a pod spinning on all
+      # 32 threads (the CPU idle: 54 / 83):
+      #   4 cores: 6-12 / 10-27    12: 38 / 85    20: 38 / 70    24: 47 / 63
+      # Other pods still get to use whatever it leaves idle.
+      #
+      # Memory: 35Gi with --cache-ram full. The rest covers long conversations
+      # and what runs outside Kubernetes, which the kubelet here doesn't set
+      # anything aside for.
+      requests = { cpu = "24", memory = "48Gi" }
       ctx_size = 1048576
       args = [
         "--n-gpu-layers", "99",
@@ -165,6 +179,9 @@ locals {
   # selected, though those don't fit VRAM well enough to benefit anyway.
   llama_cpp_parallel = contains(["qwen3-4b", "qwen3-1.7b", "qwen3-0.6b"], local.llama_cpp_model) ? 32 : try(local.llama_cpp_m.parallel, 1)
   llama_cpp_ctx_size = contains(["qwen3-4b", "qwen3-1.7b", "qwen3-0.6b"], local.llama_cpp_model) ? 32768 : try(local.llama_cpp_m.ctx_size, 262144)
+
+  # The default is for models that run partly on the CPU.
+  llama_cpp_requests = try(local.llama_cpp_m.requests, { cpu = "12", memory = "64Gi" })
 
   # smelt's llama.cpp provider has this exact alias registered as its
   # model (see smelt's /providers page) -- keep it stable across a model
@@ -307,7 +324,8 @@ resource "kubernetes_deployment_v1" "llama_cpp_ryzen" {
           "kubernetes.io/hostname" = "ryzen"
         }
 
-        # ryzen is tainted dedicated=strata (amd-device-plugin/main.tf).
+        # ryzen is tainted dedicated=strata while Strata runs
+        # (amd-device-plugin/main.tf).
         toleration {
           key      = "dedicated"
           operator = "Equal"
@@ -392,8 +410,8 @@ resource "kubernetes_deployment_v1" "llama_cpp_ryzen" {
 
           resources {
             requests = {
-              cpu             = "12"
-              memory          = "64Gi"
+              cpu             = local.llama_cpp_requests.cpu
+              memory          = local.llama_cpp_requests.memory
               "amd.com/r9700" = "1"
             }
             limits = {
@@ -417,4 +435,8 @@ resource "kubernetes_deployment_v1" "llama_cpp_ryzen" {
       }
     }
   }
+}
+
+output "ryzen_server" {
+  value = local.ryzen_server
 }
