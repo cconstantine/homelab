@@ -110,7 +110,8 @@ resource "kubernetes_deployment_v1" "llama_cpp_homelab" {
     namespace = kubernetes_namespace.namespace.metadata.0.name
   }
   spec {
-    replicas = 1
+    # Off since 2026-12-19; 1 turns it back on.
+    replicas = 0
     strategy {
       type = "Recreate"
     }
