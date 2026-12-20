@@ -1,0 +1,21 @@
+{
+  "qwen": {
+    "url": "http://strata-ryzen.homelab",
+    "key_cmd": "kubectl -n ai get secret strata-ryzen -o jsonpath='{.data.API_KEY}' | base64 -d",
+    "model": "qwen3.8-flash-next-unsloth-ud-q4_k_xl",
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 20
+    }
+  },
+  "glimmer": {
+    "url": "http://llama-cpp-ryzen.homelab",
+    "model": "muse-glimmer-1.5",
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 64
+    }
+  }
+}

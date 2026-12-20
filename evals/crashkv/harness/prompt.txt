@@ -1,0 +1,5 @@
+Implement the crate in this directory as described in SPEC.md. Read SPEC.md, src/lib.rs, src/storage.rs and tests/examples.rs first.
+
+Work on your own until it is finished; nobody is available to answer questions. There is no internet access. You have 60 minutes in total, so get a correct basic version working early, then improve it.
+
+Hidden tests decide the result, including simulated power cuts at every storage operation, I/O errors and damaged files, so test those cases yourself. When you are done, `cargo test` must pass, and `cargo clippy` should be clean.
