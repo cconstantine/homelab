@@ -16,10 +16,10 @@
 # init` needs a GitHub key with read access to cconstantine/smelt.
 
 module "smelt" {
-  source = "git::ssh://git@github.com/cconstantine/smelt.git//terraform/smelt?ref=ad4583a77fc6"
+  source = "git::ssh://git@github.com/cconstantine/smelt.git//terraform/smelt?ref=731858d0f9de"
 
-  image         = "ghcr.io/cconstantine/smelt:ad4583a77fc6"
-  sandbox_image = "ghcr.io/cconstantine/smelt-sandbox:ad4583a77fc6"
+  image         = "ghcr.io/cconstantine/smelt:731858d0f9de"
+  sandbox_image = "ghcr.io/cconstantine/smelt-sandbox:731858d0f9de"
 
   # Lets smelt read PersistentVolumes and StorageClasses cluster-wide, so its
   # Sandboxes page shows the claims' class and their Released volumes
@@ -36,8 +36,10 @@ module "smelt" {
   # cross-node network blips of ~9-10 s stalled smelt's Postgres connection
   # (SME-1082, SME-1088; PM-decided on SME-1082). A hard rule on the server
   # Deployment only: if no other node fits, the new pod stays Pending while
-  # the old one keeps serving.
-  server_excluded_nodes = ["framework"]
+  # the old one keeps serving. xavier-vm is excluded too because the published
+  # arm64 server image can't start (SME-1315), until SME-1317 moves the server
+  # there.
+  server_excluded_nodes = ["framework", "xavier-vm"]
 
   # smelt.constantlee.us, a record of the globally-resolved domain every
   # *.constantlee.us name has TLS under. The module's default base URL —
