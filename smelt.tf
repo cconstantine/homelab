@@ -36,10 +36,19 @@ module "smelt" {
   # cross-node network blips of ~9-10 s stalled smelt's Postgres connection
   # (SME-1082, SME-1088; PM-decided on SME-1082). A hard rule on the server
   # Deployment only: if no other node fits, the new pod stays Pending while
-  # the old one keeps serving. xavier-vm is excluded too because the published
-  # arm64 server image can't start (SME-1315), until SME-1317 moves the server
-  # there.
-  server_excluded_nodes = ["framework", "xavier-vm"]
+  # the old one keeps serving. The server prefers xavier-vm (SME-1317),
+  # tolerates its `homelab/vm=firecracker:PreferNoSchedule` taint, and asks
+  # for 1 CPU so that two servers fit there during a handover. The way back
+  # is `server_excluded_nodes = ["framework", "xavier-vm"]` with the other
+  # three settings deleted.
+  server_excluded_nodes  = ["framework"]
+  server_preferred_nodes = ["xavier-vm"]
+  server_tolerations = [{
+    key    = "homelab/vm"
+    value  = "firecracker"
+    effect = "PreferNoSchedule"
+  }]
+  server_cpu = "1"
 
   # smelt.constantlee.us, a record of the globally-resolved domain every
   # *.constantlee.us name has TLS under. The module's default base URL —
