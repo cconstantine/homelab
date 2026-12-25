@@ -1,3 +1,5 @@
+# The homelab volume Grafana used until it moved to xavier-vm (2026-12-25),
+# kept as the way back. Remove it once that's no longer wanted.
 resource "kubernetes_persistent_volume_claim" "grafana_data" {
   metadata {
     name      = "grafana-data"
@@ -6,6 +8,26 @@ resource "kubernetes_persistent_volume_claim" "grafana_data" {
   wait_until_bound = false
   spec {
     access_modes = ["ReadWriteOnce"]
+    resources {
+      requests = {
+        storage = "5Gi"
+      }
+    }
+  }
+}
+
+# Grafana runs on xavier-vm (2026-12-25), to free homelab for other
+# workloads. local-path puts this on the VM's data disk, under
+# /var/lib/rancher/k3s/storage, on the node of the first pod to use it.
+resource "kubernetes_persistent_volume_claim" "grafana_data_xavier" {
+  metadata {
+    name      = "grafana-data-xavier"
+    namespace = kubernetes_namespace.monitoring.metadata.0.name
+  }
+  wait_until_bound = false
+  spec {
+    access_modes       = ["ReadWriteOnce"]
+    storage_class_name = "local-path"
     resources {
       requests = {
         storage = "5Gi"
@@ -74,6 +96,16 @@ resource "kubernetes_deployment" "grafana" {
         }
       }
       spec {
+        # On xavier-vm, with its data (grafana_data_xavier above).
+        node_selector = {
+          "kubernetes.io/hostname" = "xavier-vm"
+        }
+        toleration {
+          key      = "homelab/vm"
+          operator = "Equal"
+          value    = "firecracker"
+          effect   = "PreferNoSchedule"
+        }
         init_container {
           name              = "init-chown-data"
           image             = "busybox:latest"
@@ -140,7 +172,7 @@ resource "kubernetes_deployment" "grafana" {
         volume {
           name = "grafana-data"
           persistent_volume_claim {
-            claim_name = kubernetes_persistent_volume_claim.grafana_data.metadata.0.name
+            claim_name = kubernetes_persistent_volume_claim.grafana_data_xavier.metadata.0.name
           }
         }
       }
