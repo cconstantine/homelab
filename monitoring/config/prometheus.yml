@@ -319,6 +319,16 @@ scrape_configs:
       - action: labelmap
         regex: __meta_kubernetes_node_label_(.+)
 
+    # Drop cgroups nested inside a cluster container: the containers of the
+    # Docker daemons in CI runners and smelt's sandboxes, and the pods of k3s
+    # test clusters in those. They are short-lived, carry no namespace, pod or
+    # container label, and filled Prometheus's memory (SME-1420). Each cluster
+    # container's own cgroup ends at its .scope, so it is kept.
+    metric_relabel_configs:
+      - source_labels: [id]
+        action: drop
+        regex: '.*/cri-containerd-[^/]+\.scope/.+'
+
   # Example scrape config for service endpoints.
   #
   # The relabeling allows the actual service scrape endpoint to be configured

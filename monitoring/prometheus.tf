@@ -313,7 +313,9 @@ resource "kubernetes_stateful_set" "prometheus" {
               memory = "2Gi"
             }
             limits = {
-              memory = "4Gi"
+              # OOM-killed at 4Gi with 2.0M head series (SME-1420). Prometheus
+              # sets GOMEMLIMIT to 90% of this by itself.
+              memory = "8Gi"
             }
           }
         }
