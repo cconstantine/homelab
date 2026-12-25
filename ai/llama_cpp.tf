@@ -120,12 +120,12 @@ locals {
       # whole cores. Tok/s thinking / writing code, with a pod spinning on all
       # 32 threads (the CPU idle: 54 / 83):
       #   4 cores: 6-12 / 10-27    12: 38 / 85    20: 38 / 70    24: 47 / 63
-      # Other pods still get to use whatever it leaves idle. 3 cores frees
-      # ryzen for other work, at the cost of the slowdown above when it's busy.
+      # Other pods still get to use whatever it leaves idle. 12 cores keeps
+      # most of the speed above when ryzen is busy and leaves 20 for others.
       #
       # Memory: about 5Gi without the prompt cache, plus --cache-ram once it
       # fills, plus room for images and context checkpoints.
-      requests = { cpu = "3", memory = "26Gi" }
+      requests = { cpu = "12", memory = "26Gi" }
       ctx_size = 1048576
       args = [
         "--n-gpu-layers", "99",
