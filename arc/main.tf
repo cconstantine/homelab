@@ -64,7 +64,10 @@ locals {
     # cross-compiles its arm64 legs on these amd64 sets. The native
     # arc-runner-smelt-arm64 set on xavier-vm (SME-747) went with it.
     #
-    # Every entry spells out platform, nodes, max and dir: the map's entries
+    # avoid lists nodes a runner goes to only when the rest are full: ryzen
+    # runs Glimmer (ai/llama_cpp.tf), which slows down when its CPU is busy.
+    #
+    # Every entry spells out platform, nodes, avoid, max and dir: the map's entries
     # are unified to one object type, so a key left out arrives as null.
     { for name, r in {
       "smelt-amd64" = {
@@ -72,7 +75,9 @@ locals {
         # framework is the laptop, which leaves the network: a job running
         # there then just fails and can be re-run. Its first run there, and
         # each after it's been away a while, starts with a cold cache.
-        nodes = ["homelab", "system76", "cachyos-x8664", "framework"]
+        # ryzen only when the others are full: see avoid.
+        nodes = ["homelab", "system76", "cachyos-x8664", "framework", "ryzen"]
+        avoid = ["ryzen"]
         max   = 3
         dir   = "/var/lib/arc-runner-smelt"
         resources = {
@@ -82,7 +87,8 @@ locals {
       }
       "smelt-amd64-browser" = {
         platform = "amd64"
-        nodes    = ["homelab", "system76", "cachyos-x8664", "framework"]
+        nodes    = ["homelab", "system76", "cachyos-x8664", "framework", "ryzen"]
+        avoid    = ["ryzen"]
         max      = 3
         dir      = "/var/lib/arc-runner-smelt-browser"
         resources = {
@@ -96,6 +102,7 @@ locals {
       platform             = r.platform
       host_storage = {
         nodes = r.nodes
+        avoid = r.avoid
         path  = r.dir
       }
       dind_resources = r.resources
@@ -291,6 +298,18 @@ resource "helm_release" "arc_runner_set" {
                 }]
               }]
             }
+            # Elsewhere when there's room (host_storage.avoid). None when
+            # empty: a NotIn with no values is refused.
+            preferredDuringSchedulingIgnoredDuringExecution = [for avoid in [each.value.host_storage.avoid] : {
+              weight = 100
+              preference = {
+                matchExpressions = [{
+                  key      = "kubernetes.io/hostname"
+                  operator = "NotIn"
+                  values   = avoid
+                }]
+              }
+            } if length(avoid) > 0]
           }
           podAntiAffinity = {
             requiredDuringSchedulingIgnoredDuringExecution = [{
