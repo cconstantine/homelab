@@ -79,7 +79,7 @@ locals {
   #                  evals/crashkv in smelt scored 100/100/100 in 17-22 min
   #                  (flash-next: 93/100/100 in 41-50), at the same ~59
   #                  tok/s but with half the tokens. Reads prompts 2-3x
-  #                  slower. Text only: the repo's mmproj isn't loaded.
+  #                  slower. Reads images and video too (--mmproj).
   llama_cpp_model = "muse-glimmer-1.5"
 
   llama_cpp_models = {
@@ -92,11 +92,13 @@ locals {
       files = [
         "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
         "dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+        "mmproj-Muse-Glimmer-1.5-30B-INT4.gguf",
       ]
       # Checked after a download; optional for the other models.
       sha256 = {
         "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"        = "ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91"
         "dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf" = "f60ab6dee1087d830cea161e8b9aa0190fe4e1dd857a78caa892aa2664f461d2"
+        "mmproj-Muse-Glimmer-1.5-30B-INT4.gguf"      = "7b7ccaf0d05732d42c6c41add16616086cffdf426c7c55b9460db82429da2827"
       }
       # Swept 2026-12-19 on the R9700 (evals/crashkv/harness/sweep.py).
       #
@@ -143,6 +145,9 @@ locals {
         "--spec-draft-n-max", "15",
         "--spec-draft-sampling", "probabilistic",
         "--spec-draft-ngl", "99",
+        # Images and video: the vision encoder and projector (1.66GB), on the
+        # GPU. Up to 4,096 tokens of context per image.
+        "--mmproj", "/models/mmproj-Muse-Glimmer-1.5-30B-INT4.gguf",
         # Meta's sampling defaults, for clients that send none. It gives no
         # min-p; llama.cpp's own default isn't 0.
         "--temp", "1.0",
