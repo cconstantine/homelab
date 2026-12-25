@@ -307,13 +307,15 @@ resource "kubernetes_stateful_set" "prometheus" {
             read_only  = true
           }
 
+          # Memory: 3.6Gi of a 4Gi limit with CI's container churn, and a
+          # 7-day dashboard query OOM-killed it (2026-12-25).
           resources {
             requests = {
               cpu    = "2"
-              memory = "2Gi"
+              memory = "4Gi"
             }
             limits = {
-              memory = "4Gi"
+              memory = "8Gi"
             }
           }
         }

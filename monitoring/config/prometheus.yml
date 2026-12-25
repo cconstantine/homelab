@@ -319,6 +319,21 @@ scrape_configs:
       - action: labelmap
         regex: __meta_kubernetes_node_label_(.+)
 
+    # CI runners and sandboxes run their own dockerd, and every short-lived
+    # container it starts (Postgres, a nested k3s, ...) is a cgroup cAdvisor
+    # reports, ~100 series each, with no pod label. They churned the head to
+    # 1.9M series and OOM-killed Prometheus at 4Gi (2026-12-25). The pods'
+    # own series, including the dind container's, stay. container_tasks_state
+    # and container_memory_failures_total were the two biggest metrics
+    # (~330k series) and nothing here reads them.
+    metric_relabel_configs:
+      - action: drop
+        source_labels: [pod, id]
+        regex: ";.+/docker/.+"
+      - action: drop
+        source_labels: [__name__]
+        regex: "container_tasks_state|container_memory_failures_total"
+
   # Example scrape config for service endpoints.
   #
   # The relabeling allows the actual service scrape endpoint to be configured
