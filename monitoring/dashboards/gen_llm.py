@@ -21,6 +21,10 @@ import pathlib
 
 DS = {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}
 RATE = "[$__rate_interval]"
+# For totals over all requests. llama.cpp counts a request's tokens when it
+# finishes, so over a shorter window a long reply looks like a burst.
+TOTAL = "[5m]"
+TOTAL_DESC = "All requests together, averaged over 5 minutes, idle time included. Tokens are counted when a request finishes."
 _id = 0
 
 
@@ -94,8 +98,8 @@ def row(title, y, repeat=None, panels=None):
     return r
 
 
-def r(metric, sel):
-    return f"sum(rate({metric}{{{sel}}}{RATE}))"
+def r(metric, sel, window=RATE):
+    return f"sum(rate({metric}{{{sel}}}{window}))"
 
 
 def ratio(a, b):
@@ -121,6 +125,11 @@ def overview(y):
     def per(a, b):
         return f"sum {BY} (rate({a}{{{ALL}}}{RATE})) / (sum {BY} (rate({b}{{{ALL}}}{RATE})) > 0)"
 
+    def total(m):
+        return f"sum {BY} (rate({m}{{{ALL}}}{TOTAL}))"
+
+    strata_read = total("vllm:prefix_cache_queries_total") + " - " + total("vllm:prefix_cache_hits_total")
+
     return [
         row("All servers", y),
         stat("Servers", [(NAME, f"max {BY} (up{{{ALL}}})")], 0, y + 1, w=12, mappings=UP, instant=True,
@@ -129,13 +138,17 @@ def overview(y):
         stat("Tokens generated (time range)", [(NAME, either(
             "llamacpp:tokens_predicted_total", "vllm:generation_tokens_total",
             lambda m: f"sum {BY} (increase({m}{{{ALL}}}[$__range]))"))], 12, y + 1, w=12, unit="short", decimals=1, instant=True),
-        graph("Generation speed while generating (tok/s)", [(NAME, per("llamacpp:tokens_predicted_total", "llamacpp:tokens_predicted_seconds_total")
-              + " or " + per("vllm:generation_tokens_total", "strata:totals_decode_seconds_total"))], 0, y + 5,
-              desc="Generated tokens / time spent generating, per server. Idle time isn't counted."),
+        graph("Total generation speed (tok/s)", [(NAME, either("llamacpp:tokens_predicted_total", "vllm:generation_tokens_total", total))],
+              0, y + 5, desc=TOTAL_DESC),
+        graph("Total prompt reading speed (tok/s)", [(NAME, total("llamacpp:prompt_tokens_total") + " or " + strata_read)],
+              12, y + 5, decimals=0, desc=TOTAL_DESC + " Tokens reused from the prompt cache aren't counted."),
+        graph("Generation speed per request (tok/s)", [(NAME, per("llamacpp:tokens_predicted_total", "llamacpp:tokens_predicted_seconds_total")
+              + " or " + per("vllm:generation_tokens_total", "strata:totals_decode_seconds_total"))], 0, y + 13,
+              desc="What one request gets, on average, while it is generating. Goes down when several run at once."),
         graph("Requests running and waiting", [
             ("running: " + NAME, either("llamacpp:requests_processing", "vllm:num_requests_running", lambda m: f"sum {BY} ({m}{{{ALL}}})")),
             ("waiting: " + NAME, either("llamacpp:requests_deferred", "vllm:num_requests_waiting", lambda m: f"sum {BY} ({m}{{{ALL}}})")),
-        ], 12, y + 5, decimals=0),
+        ], 12, y + 13, decimals=0),
     ]
 
 
@@ -182,9 +195,10 @@ def llama(y):
              desc="The most tokens one request has held since the server started."),
         stat("Tokens generated (time range)", [("tokens", f"sum(increase(llamacpp:tokens_predicted_total{{{s}}}[$__range]))")], 20, y + 1,
              unit="short", decimals=1, instant=True),
-        graph("Generation speed (tok/s)", [("while generating", ratio(gen, gen_s)), ("over wall time", gen)], 0, y + 5,
-              desc="While generating: tokens / time spent generating, drafts included. With several requests at once this is per request; over wall time is the server's total."),
-        graph("Prompt reading speed (tok/s)", [("while reading (uncached tokens)", ratio(read, read_s))], 12, y + 5, decimals=0),
+        graph("Generation speed (tok/s)", [("total", r("llamacpp:tokens_predicted_total", s, TOTAL)), ("per request, while generating", ratio(gen, gen_s))], 0, y + 5,
+              desc="Total: " + TOTAL_DESC + " Per request: tokens / time spent generating, drafts included."),
+        graph("Prompt reading speed (tok/s)", [("total", r("llamacpp:prompt_tokens_total", s, TOTAL)), ("per request, while reading", ratio(read, read_s))],
+              12, y + 5, decimals=0, desc="Total: " + TOTAL_DESC + " Neither line counts tokens reused from the prompt cache."),
         graph("Prompt cache hit rate", [("from cache", ratio(cached, f"({cached} + {read})"))], 0, y + 13, unit="percentunit", top=1,
               desc="Share of prompt tokens reused instead of read again. Low means long waits before the first token."),
         graph("Drafted tokens kept", [("share kept", ratio(kept, drafted)), ("kept per draft", ratio(kept, rounds))], 12, y + 13, decimals=2,
@@ -220,8 +234,12 @@ def strata(y):
              thresholds=steps(("green", None), ("orange", 0.8), ("red", 0.95))),
         stat("Tokens generated (time range)", [("tokens", f"sum(increase(vllm:generation_tokens_total{{{s}}}[$__range]))")], 20, y + 1,
              unit="short", decimals=1, instant=True),
-        graph("Generation speed (tok/s)", [("while generating", ratio(gen, gen_s)), ("over wall time", gen)], 0, y + 5),
-        graph("Prompt reading speed (tok/s)", [("while reading (uncached tokens)", ratio(f"({asked} - {hits})", read_s))], 12, y + 5, decimals=0),
+        graph("Generation speed (tok/s)", [("total", r("vllm:generation_tokens_total", s, TOTAL)), ("per request, while generating", ratio(gen, gen_s))], 0, y + 5,
+              desc="Total: " + TOTAL_DESC),
+        graph("Prompt reading speed (tok/s)", [
+            ("total", r("vllm:prefix_cache_queries_total", s, TOTAL) + " - " + r("vllm:prefix_cache_hits_total", s, TOTAL)),
+            ("per request, while reading", ratio(f"({asked} - {hits})", read_s))], 12, y + 5, decimals=0,
+              desc="Total: " + TOTAL_DESC + " Neither line counts tokens reused from the prompt cache."),
         graph("Cache hit rates", [("expert cache (last request)", f"max(strata:last_hit_rate{{{s}}})"), ("prompt cache", ratio(hits, asked))],
               0, y + 13, unit="percentunit", top=1),
         graph("Drafted tokens kept", [("share kept", ratio(r("vllm:spec_decode_num_accepted_tokens_total", s), r("vllm:spec_decode_num_draft_tokens_total", s)))],
@@ -259,7 +277,7 @@ dashboard = {
     "time": {"from": "now-3h", "to": "now"}, "timepicker": {}, "timezone": "", "weekStart": "",
     "title": "LLM servers",
     "uid": "llamacpp-ryzen",  # kept: bookmarks use it
-    "panels": overview(0) + llama(13) + strata(50),
+    "panels": overview(0) + llama(21) + strata(58),
 }
 
 if __name__ == "__main__":

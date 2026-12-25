@@ -278,8 +278,8 @@
     {
       "type": "timeseries",
       "id": 4,
-      "title": "Generation speed while generating (tok/s)",
-      "description": "Generated tokens / time spent generating, per server. Idle time isn't counted.",
+      "title": "Total generation speed (tok/s)",
+      "description": "All requests together, averaged over 5 minutes, idle time included. Tokens are counted when a request finishes.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -345,7 +345,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "sum by (llm_model, name) (rate(llamacpp:tokens_predicted_total{llm_engine!=\"\", name=~\"$llama|$strata\"}[$__rate_interval])) / (sum by (llm_model, name) (rate(llamacpp:tokens_predicted_seconds_total{llm_engine!=\"\", name=~\"$llama|$strata\"}[$__rate_interval])) > 0) or sum by (llm_model, name) (rate(vllm:generation_tokens_total{llm_engine!=\"\", name=~\"$llama|$strata\"}[$__rate_interval])) / (sum by (llm_model, name) (rate(strata:totals_decode_seconds_total{llm_engine!=\"\", name=~\"$llama|$strata\"}[$__rate_interval])) > 0)",
+          "expr": "sum by (llm_model, name) (rate(llamacpp:tokens_predicted_total{llm_engine!=\"\", name=~\"$llama|$strata\"}[5m])) or sum by (llm_model, name) (rate(vllm:generation_tokens_total{llm_engine!=\"\", name=~\"$llama|$strata\"}[5m]))",
           "legendFormat": "{{llm_model}} ({{name}})",
           "instant": false,
           "range": true
@@ -355,6 +355,160 @@
     {
       "type": "timeseries",
       "id": 5,
+      "title": "Total prompt reading speed (tok/s)",
+      "description": "All requests together, averaged over 5 minutes, idle time included. Tokens are counted when a request finishes. Tokens reused from the prompt cache aren't counted.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 5
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum by (llm_model, name) (rate(llamacpp:prompt_tokens_total{llm_engine!=\"\", name=~\"$llama|$strata\"}[5m])) or sum by (llm_model, name) (rate(vllm:prefix_cache_queries_total{llm_engine!=\"\", name=~\"$llama|$strata\"}[5m])) - sum by (llm_model, name) (rate(vllm:prefix_cache_hits_total{llm_engine!=\"\", name=~\"$llama|$strata\"}[5m]))",
+          "legendFormat": "{{llm_model}} ({{name}})",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "id": 6,
+      "title": "Generation speed per request (tok/s)",
+      "description": "What one request gets, on average, while it is generating. Goes down when several run at once.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 13
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 1,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum by (llm_model, name) (rate(llamacpp:tokens_predicted_total{llm_engine!=\"\", name=~\"$llama|$strata\"}[$__rate_interval])) / (sum by (llm_model, name) (rate(llamacpp:tokens_predicted_seconds_total{llm_engine!=\"\", name=~\"$llama|$strata\"}[$__rate_interval])) > 0) or sum by (llm_model, name) (rate(vllm:generation_tokens_total{llm_engine!=\"\", name=~\"$llama|$strata\"}[$__rate_interval])) / (sum by (llm_model, name) (rate(strata:totals_decode_seconds_total{llm_engine!=\"\", name=~\"$llama|$strata\"}[$__rate_interval])) > 0)",
+          "legendFormat": "{{llm_model}} ({{name}})",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "id": 7,
       "title": "Requests running and waiting",
       "description": "",
       "datasource": {
@@ -365,7 +519,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 5
+        "y": 13
       },
       "options": {
         "legend": {
@@ -442,14 +596,14 @@
     },
     {
       "type": "row",
-      "id": 6,
+      "id": 8,
       "title": "llama.cpp: $llama",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 13
+        "y": 21
       },
       "panels": [],
       "repeat": "llama",
@@ -457,7 +611,7 @@
     },
     {
       "type": "stat",
-      "id": 7,
+      "id": 9,
       "title": "Model",
       "description": "Red if the server is down.",
       "datasource": {
@@ -468,7 +622,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 14
+        "y": 22
       },
       "options": {
         "colorMode": "value",
@@ -524,7 +678,7 @@
     },
     {
       "type": "stat",
-      "id": 8,
+      "id": 10,
       "title": "Generation (last request)",
       "description": "",
       "datasource": {
@@ -535,7 +689,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 14
+        "y": 22
       },
       "options": {
         "colorMode": "value",
@@ -588,7 +742,7 @@
     },
     {
       "type": "stat",
-      "id": 9,
+      "id": 11,
       "title": "Prompt reading (last request)",
       "description": "",
       "datasource": {
@@ -599,7 +753,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 14
+        "y": 22
       },
       "options": {
         "colorMode": "value",
@@ -652,7 +806,7 @@
     },
     {
       "type": "stat",
-      "id": 10,
+      "id": 12,
       "title": "Running / waiting",
       "description": "",
       "datasource": {
@@ -663,7 +817,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 14
+        "y": 22
       },
       "options": {
         "colorMode": "value",
@@ -727,7 +881,7 @@
     },
     {
       "type": "stat",
-      "id": 11,
+      "id": 13,
       "title": "Longest context so far",
       "description": "The most tokens one request has held since the server started.",
       "datasource": {
@@ -738,7 +892,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 14
+        "y": 22
       },
       "options": {
         "colorMode": "value",
@@ -791,7 +945,7 @@
     },
     {
       "type": "stat",
-      "id": 12,
+      "id": 14,
       "title": "Tokens generated (time range)",
       "description": "",
       "datasource": {
@@ -802,7 +956,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 14
+        "y": 22
       },
       "options": {
         "colorMode": "value",
@@ -855,9 +1009,9 @@
     },
     {
       "type": "timeseries",
-      "id": 13,
+      "id": 15,
       "title": "Generation speed (tok/s)",
-      "description": "While generating: tokens / time spent generating, drafts included. With several requests at once this is per request; over wall time is the server's total.",
+      "description": "Total: All requests together, averaged over 5 minutes, idle time included. Tokens are counted when a request finishes. Per request: tokens / time spent generating, drafts included.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -866,7 +1020,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 18
+        "y": 26
       },
       "options": {
         "legend": {
@@ -923,8 +1077,8 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "sum(rate(llamacpp:tokens_predicted_total{name=\"$llama\"}[$__rate_interval])) / (sum(rate(llamacpp:tokens_predicted_seconds_total{name=\"$llama\"}[$__rate_interval])) > 0)",
-          "legendFormat": "while generating",
+          "expr": "sum(rate(llamacpp:tokens_predicted_total{name=\"$llama\"}[5m]))",
+          "legendFormat": "total",
           "instant": false,
           "range": true
         },
@@ -934,8 +1088,8 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "sum(rate(llamacpp:tokens_predicted_total{name=\"$llama\"}[$__rate_interval]))",
-          "legendFormat": "over wall time",
+          "expr": "sum(rate(llamacpp:tokens_predicted_total{name=\"$llama\"}[$__rate_interval])) / (sum(rate(llamacpp:tokens_predicted_seconds_total{name=\"$llama\"}[$__rate_interval])) > 0)",
+          "legendFormat": "per request, while generating",
           "instant": false,
           "range": true
         }
@@ -943,9 +1097,9 @@
     },
     {
       "type": "timeseries",
-      "id": 14,
+      "id": 16,
       "title": "Prompt reading speed (tok/s)",
-      "description": "",
+      "description": "Total: All requests together, averaged over 5 minutes, idle time included. Tokens are counted when a request finishes. Neither line counts tokens reused from the prompt cache.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -954,7 +1108,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 18
+        "y": 26
       },
       "options": {
         "legend": {
@@ -1011,8 +1165,19 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "sum(rate(llamacpp:prompt_tokens_total{name=\"$llama\"}[5m]))",
+          "legendFormat": "total",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "expr": "sum(rate(llamacpp:prompt_tokens_total{name=\"$llama\"}[$__rate_interval])) / (sum(rate(llamacpp:prompt_seconds_total{name=\"$llama\"}[$__rate_interval])) > 0)",
-          "legendFormat": "while reading (uncached tokens)",
+          "legendFormat": "per request, while reading",
           "instant": false,
           "range": true
         }
@@ -1020,7 +1185,7 @@
     },
     {
       "type": "timeseries",
-      "id": 15,
+      "id": 17,
       "title": "Prompt cache hit rate",
       "description": "Share of prompt tokens reused instead of read again. Low means long waits before the first token.",
       "datasource": {
@@ -1031,7 +1196,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 26
+        "y": 34
       },
       "options": {
         "legend": {
@@ -1098,7 +1263,7 @@
     },
     {
       "type": "timeseries",
-      "id": 16,
+      "id": 18,
       "title": "Drafted tokens kept",
       "description": "Speculative decoding. Empty when the server runs without it.",
       "datasource": {
@@ -1109,7 +1274,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 26
+        "y": 34
       },
       "options": {
         "legend": {
@@ -1186,7 +1351,7 @@
     },
     {
       "type": "timeseries",
-      "id": 17,
+      "id": 19,
       "title": "Requests",
       "description": "",
       "datasource": {
@@ -1197,7 +1362,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 34
+        "y": 42
       },
       "options": {
         "legend": {
@@ -1285,7 +1450,7 @@
     },
     {
       "type": "timeseries",
-      "id": 18,
+      "id": 20,
       "title": "Time spent (share of wall time)",
       "description": "Summed over requests, so it can pass 100% with several at once.",
       "datasource": {
@@ -1296,7 +1461,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 34
+        "y": 42
       },
       "options": {
         "legend": {
@@ -1373,7 +1538,7 @@
     },
     {
       "type": "timeseries",
-      "id": 19,
+      "id": 21,
       "title": "GPU busy & VRAM (whole node)",
       "description": "Every GPU in the server's node, including an integrated one.",
       "datasource": {
@@ -1384,7 +1549,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 42
+        "y": 50
       },
       "options": {
         "legend": {
@@ -1484,7 +1649,7 @@
     },
     {
       "type": "timeseries",
-      "id": 20,
+      "id": 22,
       "title": "CPU & RAM (whole node)",
       "description": "",
       "datasource": {
@@ -1495,7 +1660,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 42
+        "y": 50
       },
       "options": {
         "legend": {
@@ -1573,14 +1738,14 @@
     },
     {
       "type": "row",
-      "id": 21,
+      "id": 23,
       "title": "Strata: $strata",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 50
+        "y": 58
       },
       "panels": [],
       "repeat": "strata",
@@ -1588,7 +1753,7 @@
     },
     {
       "type": "stat",
-      "id": 22,
+      "id": 24,
       "title": "Model",
       "description": "Red if the server is down.",
       "datasource": {
@@ -1599,7 +1764,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 51
+        "y": 59
       },
       "options": {
         "colorMode": "value",
@@ -1655,7 +1820,7 @@
     },
     {
       "type": "stat",
-      "id": 23,
+      "id": 25,
       "title": "Engine state",
       "description": "",
       "datasource": {
@@ -1666,7 +1831,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 51
+        "y": 59
       },
       "options": {
         "colorMode": "value",
@@ -1718,7 +1883,7 @@
     },
     {
       "type": "stat",
-      "id": 24,
+      "id": 26,
       "title": "Generation (live)",
       "description": "",
       "datasource": {
@@ -1729,7 +1894,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 51
+        "y": 59
       },
       "options": {
         "colorMode": "value",
@@ -1782,7 +1947,7 @@
     },
     {
       "type": "stat",
-      "id": 25,
+      "id": 27,
       "title": "Expert cache hits (last request)",
       "description": "Share of routed experts found in VRAM. Below about 85% the CPU misses dominate decode.",
       "datasource": {
@@ -1793,7 +1958,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 51
+        "y": 59
       },
       "options": {
         "colorMode": "value",
@@ -1854,7 +2019,7 @@
     },
     {
       "type": "stat",
-      "id": 26,
+      "id": 28,
       "title": "Context used",
       "description": "",
       "datasource": {
@@ -1865,7 +2030,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 51
+        "y": 59
       },
       "options": {
         "colorMode": "value",
@@ -1926,7 +2091,7 @@
     },
     {
       "type": "stat",
-      "id": 27,
+      "id": 29,
       "title": "Tokens generated (time range)",
       "description": "",
       "datasource": {
@@ -1937,7 +2102,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 51
+        "y": 59
       },
       "options": {
         "colorMode": "value",
@@ -1990,9 +2155,9 @@
     },
     {
       "type": "timeseries",
-      "id": 28,
+      "id": 30,
       "title": "Generation speed (tok/s)",
-      "description": "",
+      "description": "Total: All requests together, averaged over 5 minutes, idle time included. Tokens are counted when a request finishes.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -2001,7 +2166,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 55
+        "y": 63
       },
       "options": {
         "legend": {
@@ -2058,8 +2223,8 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "sum(rate(vllm:generation_tokens_total{name=\"$strata\"}[$__rate_interval])) / (sum(rate(strata:totals_decode_seconds_total{name=\"$strata\"}[$__rate_interval])) > 0)",
-          "legendFormat": "while generating",
+          "expr": "sum(rate(vllm:generation_tokens_total{name=\"$strata\"}[5m]))",
+          "legendFormat": "total",
           "instant": false,
           "range": true
         },
@@ -2069,8 +2234,8 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "sum(rate(vllm:generation_tokens_total{name=\"$strata\"}[$__rate_interval]))",
-          "legendFormat": "over wall time",
+          "expr": "sum(rate(vllm:generation_tokens_total{name=\"$strata\"}[$__rate_interval])) / (sum(rate(strata:totals_decode_seconds_total{name=\"$strata\"}[$__rate_interval])) > 0)",
+          "legendFormat": "per request, while generating",
           "instant": false,
           "range": true
         }
@@ -2078,9 +2243,9 @@
     },
     {
       "type": "timeseries",
-      "id": 29,
+      "id": 31,
       "title": "Prompt reading speed (tok/s)",
-      "description": "",
+      "description": "Total: All requests together, averaged over 5 minutes, idle time included. Tokens are counted when a request finishes. Neither line counts tokens reused from the prompt cache.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -2089,7 +2254,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 55
+        "y": 63
       },
       "options": {
         "legend": {
@@ -2146,8 +2311,19 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "sum(rate(vllm:prefix_cache_queries_total{name=\"$strata\"}[5m])) - sum(rate(vllm:prefix_cache_hits_total{name=\"$strata\"}[5m]))",
+          "legendFormat": "total",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "expr": "(sum(rate(vllm:prefix_cache_queries_total{name=\"$strata\"}[$__rate_interval])) - sum(rate(vllm:prefix_cache_hits_total{name=\"$strata\"}[$__rate_interval]))) / (sum(rate(strata:totals_prompt_seconds_total{name=\"$strata\"}[$__rate_interval])) > 0)",
-          "legendFormat": "while reading (uncached tokens)",
+          "legendFormat": "per request, while reading",
           "instant": false,
           "range": true
         }
@@ -2155,7 +2331,7 @@
     },
     {
       "type": "timeseries",
-      "id": 30,
+      "id": 32,
       "title": "Cache hit rates",
       "description": "",
       "datasource": {
@@ -2166,7 +2342,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 63
+        "y": 71
       },
       "options": {
         "legend": {
@@ -2244,7 +2420,7 @@
     },
     {
       "type": "timeseries",
-      "id": 31,
+      "id": 33,
       "title": "Drafted tokens kept",
       "description": "",
       "datasource": {
@@ -2255,7 +2431,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 63
+        "y": 71
       },
       "options": {
         "legend": {
@@ -2322,7 +2498,7 @@
     },
     {
       "type": "timeseries",
-      "id": 32,
+      "id": 34,
       "title": "Time to first token",
       "description": "",
       "datasource": {
@@ -2333,7 +2509,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 71
+        "y": 79
       },
       "options": {
         "legend": {
@@ -2421,7 +2597,7 @@
     },
     {
       "type": "timeseries",
-      "id": 33,
+      "id": 35,
       "title": "Request latency (end to end)",
       "description": "",
       "datasource": {
@@ -2432,7 +2608,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 71
+        "y": 79
       },
       "options": {
         "legend": {
@@ -2520,7 +2696,7 @@
     },
     {
       "type": "timeseries",
-      "id": 34,
+      "id": 36,
       "title": "Requests",
       "description": "",
       "datasource": {
@@ -2531,7 +2707,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 79
+        "y": 87
       },
       "options": {
         "legend": {
@@ -2608,7 +2784,7 @@
     },
     {
       "type": "timeseries",
-      "id": 35,
+      "id": 37,
       "title": "Time spent (share of wall time)",
       "description": "",
       "datasource": {
@@ -2619,7 +2795,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 79
+        "y": 87
       },
       "options": {
         "legend": {
@@ -2697,7 +2873,7 @@
     },
     {
       "type": "timeseries",
-      "id": 36,
+      "id": 38,
       "title": "GPU busy & VRAM (whole node)",
       "description": "Every GPU in the server's node, including an integrated one.",
       "datasource": {
@@ -2708,7 +2884,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 87
+        "y": 95
       },
       "options": {
         "legend": {
@@ -2808,7 +2984,7 @@
     },
     {
       "type": "timeseries",
-      "id": 37,
+      "id": 39,
       "title": "CPU & RAM (whole node)",
       "description": "",
       "datasource": {
@@ -2819,7 +2995,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 87
+        "y": 95
       },
       "options": {
         "legend": {
