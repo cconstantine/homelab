@@ -47,18 +47,25 @@ locals {
     # runner share a 31GiB node whose limits (20Gi + 16Gi) don't fit it: on
     # 2026-12-11 the two jobs (13.8 + 13.0GiB) and a 4.1GiB dev pod
     # OOM-killed the browser job's dockerd on cachyos-x8664 (SME-1114). Both
-    # now request 16Gi (SME-1115), so cachyos-x8664 and system76 take one
-    # heavy runner each, and homelab and framework (~60GiB) one of each set.
+    # then requested 16Gi (SME-1115), to keep them apart on a 31GiB node.
+    # browser is back down to 8Gi (2026-12-25): its job no longer compiles
+    # smelt's unit tests (SME-1114, SME-1257), and over the day to then its
+    # pods peaked at 6.5GiB without page cache, server's at 15.1GiB (12.0GiB
+    # once smelt-sandbox was its own crate, SME-1258). So the two can share a
+    # 31GiB node again, 21.6GiB at those peaks, and leave no room there for a
+    # Developer sandbox's request. browser's limit stays at 16Gi for the page
+    # cache its build fills. SME-1260 sizes both sets again once the crate
+    # split is done.
     # No CPU limit: a cold build uses every idle core.
     #
     # Runners exist only while jobs run (min 0), so the reservations are
     # held only then; a job waits about a minute for its pod. Up to three per
     # job, so three PRs can build at once (2026-11-25; was two), one per node
     # of host_storage.nodes (podAntiAffinity below): two dockerds can't share
-    # a node's cache directory. With 16Gi requests all six fit only with
-    # one each on cachyos-x8664 and system76 and a server and a browser
-    # runner each on homelab and framework; with framework away, or a
-    # sandbox (18.25Gi) on a node, the rest wait for room.
+    # a node's cache directory. A server and a browser runner (16Gi + 8Gi)
+    # fit together on any of the nodes when no big sandbox is there; with
+    # one on a 31GiB node, only a browser runner fits beside it, and the
+    # rest wait for room.
     #
     # smelt has no arm64 runners: since SME-879 (2026-11-27) publish-images
     # cross-compiles its arm64 legs on these amd64 sets. The native
@@ -92,7 +99,7 @@ locals {
         max      = 3
         dir      = "/var/lib/arc-runner-smelt-browser"
         resources = {
-          requests = { cpu = "3", memory = "16Gi" }
+          requests = { cpu = "3", memory = "8Gi" }
           limits   = { memory = "16Gi" }
         }
       }
