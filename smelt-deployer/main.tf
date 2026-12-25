@@ -78,6 +78,16 @@ resource "kubernetes_role" "smelt_deployer" {
     resources  = ["ingresses"]
     verbs      = ["get", "list", "watch", "create", "update", "patch", "delete"]
   }
+  # The smelt module's database NetworkPolicy (SME-1346): one ingress-only
+  # policy on the Postgres pod in this namespace. get/list/watch to refresh
+  # it, create on the first apply, update/patch on later applies, and
+  # delete so the policy can be removed again. Namespaced Role only: the
+  # policy is namespaced, so no ClusterRole grant.
+  rule {
+    api_groups = ["networking.k8s.io"]
+    resources  = ["networkpolicies"]
+    verbs      = ["get", "list", "watch", "create", "update", "patch", "delete"]
+  }
   rule {
     api_groups = ["rbac.authorization.k8s.io"]
     resources  = ["roles", "rolebindings"]
