@@ -125,16 +125,17 @@ locals {
       #
       # Memory: about 5Gi without the prompt cache, plus --cache-ram once it
       # fills, plus room for images and context checkpoints.
-      requests = { cpu = "12", memory = "26Gi" }
+      requests = { cpu = "12", memory = "42Gi" }
       ctx_size = 1048576
       args = [
         "--n-gpu-layers", "99",
         "--kv-unified",
         "--kv-unified-per-slot", "524288",
         # Conversations that lose their slot wait in RAM rather than being
-        # read again. The default 8GiB holds few long ones; 16GiB keeps an
-        # idle one for about an hour.
-        "--cache-ram", "16384",
+        # read again. The default 8GiB holds few long ones; 32GiB keeps an
+        # idle one for about two hours (16GiB on 2026-12-25 until SME-1414's
+        # smaller sandboxes made room again).
+        "--cache-ram", "32768",
         # Not a bigger --ubatch-size: 1024 to 4096 read prompts within 3% of
         # the default 512, for up to 3.8GB more VRAM.
         #
