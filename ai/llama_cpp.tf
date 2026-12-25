@@ -120,20 +120,21 @@ locals {
       # whole cores. Tok/s thinking / writing code, with a pod spinning on all
       # 32 threads (the CPU idle: 54 / 83):
       #   4 cores: 6-12 / 10-27    12: 38 / 85    20: 38 / 70    24: 47 / 63
-      # Other pods still get to use whatever it leaves idle.
+      # Other pods still get to use whatever it leaves idle. 3 cores frees
+      # ryzen for other work, at the cost of the slowdown above when it's busy.
       #
-      # Memory: 35Gi with --cache-ram full. The rest covers long conversations
-      # and what runs outside Kubernetes, which the kubelet here doesn't set
-      # anything aside for.
-      requests = { cpu = "24", memory = "48Gi" }
+      # Memory: about 5Gi without the prompt cache, plus --cache-ram once it
+      # fills, plus room for images and context checkpoints.
+      requests = { cpu = "3", memory = "26Gi" }
       ctx_size = 1048576
       args = [
         "--n-gpu-layers", "99",
         "--kv-unified",
         "--kv-unified-per-slot", "524288",
         # Conversations that lose their slot wait in RAM rather than being
-        # read again. The default 8GiB holds few long ones.
-        "--cache-ram", "32768",
+        # read again. The default 8GiB holds few long ones; 16GiB keeps an
+        # idle one for about an hour.
+        "--cache-ram", "16384",
         # Not a bigger --ubatch-size: 1024 to 4096 read prompts within 3% of
         # the default 512, for up to 3.8GB more VRAM.
         #
