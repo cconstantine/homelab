@@ -50,6 +50,46 @@ resource "kubernetes_persistent_volume" "prometheus_local_data" {
   }
 }
 
+# Prometheus runs on xavier-vm (2026-12-25), to free homelab for other
+# workloads: its data is on the VM's 649GB data disk (vdb, /var/lib/rancher).
+# The homelab PV above stays, Released, with the data as of the move: the way
+# back is to stop Prometheus, copy the data back, delete the PVC, clear that
+# PV's claimRef and point the nodeSelector at homelab. Once that's no longer
+# wanted, remove it and /storage/prometheus/data on homelab.
+resource "kubernetes_persistent_volume" "prometheus_xavier_data" {
+  metadata {
+    name = "prometheus-xavier-data"
+    labels = {
+      type = "local"
+      app  = "prometheus"
+    }
+  }
+  spec {
+    capacity = {
+      storage = "100Gi"
+    }
+    access_modes                     = ["ReadWriteOnce"]
+    persistent_volume_reclaim_policy = "Retain"
+    storage_class_name               = "local-storage"
+    persistent_volume_source {
+      local {
+        path = "/var/lib/rancher/prometheus/data"
+      }
+    }
+    node_affinity {
+      required {
+        node_selector_term {
+          match_expressions {
+            key      = "kubernetes.io/hostname"
+            operator = "In"
+            values   = ["xavier-vm"]
+          }
+        }
+      }
+    }
+  }
+}
+
 # Create a storage class for local storage
 resource "kubernetes_storage_class" "local_storage" {
   metadata {
@@ -195,6 +235,17 @@ resource "kubernetes_stateful_set" "prometheus" {
       spec {
         service_account_name = kubernetes_service_account.prometheus.metadata.0.name
 
+        # On xavier-vm, with its data (prometheus_xavier_data above).
+        node_selector = {
+          "kubernetes.io/hostname" = "xavier-vm"
+        }
+        toleration {
+          key      = "homelab/vm"
+          operator = "Equal"
+          value    = "firecracker"
+          effect   = "PreferNoSchedule"
+        }
+
         init_container {
           name              = "init-chown-data"
           image             = "busybox:latest"
@@ -308,10 +359,11 @@ resource "kubernetes_stateful_set" "prometheus" {
           }
 
           # Memory: 3.6Gi of a 4Gi limit with CI's container churn, and a
-          # 7-day dashboard query OOM-killed it (2026-12-25).
+          # 7-day dashboard query OOM-killed it (2026-12-25). CPU: it averaged
+          # 0.12 cores and stayed under 0.21 for 95% of the week to then.
           resources {
             requests = {
-              cpu    = "2"
+              cpu    = "500m"
               memory = "4Gi"
             }
             limits = {

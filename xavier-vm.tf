@@ -1,6 +1,8 @@
 # xavier-vm is the k3s agent in a Firecracker VM on the Xavier (8 slow
 # Carmel cores, no GPU). It's there for the arm runners and smelt sandboxes,
-# so other pods should go elsewhere when they can.
+# so other pods should go elsewhere when they can -- except what's moved here
+# on purpose to free the amd64 nodes: the smelt server, and Prometheus and
+# Grafana (2026-12-25), which tolerate the taint below and pin themselves here.
 #
 # Unlike ryzen's NoSchedule, PreferNoSchedule is a soft taint: the scheduler
 # ranks this node last, but still uses it when it's the only node that fits
