@@ -20,3 +20,33 @@ resource "kubernetes_node_taint" "xavier_vm" {
     effect = "PreferNoSchedule"
   }
 }
+
+# sysbox-runc: sysbox-ce 0.7.2 is installed by hand in the xavier-vm guest
+# (apt .deb, plus fuse3), and k3s's containerd gets the handler from
+# /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.tmpl there. No other
+# node has it, so the RuntimeClass's scheduling pins its pods to xavier-vm and
+# tolerates the taint above. Pods also need hostUsers: false: sysbox under
+# containerd only runs in a pod user namespace.
+#
+# kubectl_manifest because kubernetes_runtime_class_v1 has no scheduling block.
+resource "kubectl_manifest" "sysbox_runtime_class" {
+  yaml_body = yamlencode({
+    apiVersion = "node.k8s.io/v1"
+    kind       = "RuntimeClass"
+    metadata = {
+      name = "sysbox-runc"
+    }
+    handler = "sysbox-runc"
+    scheduling = {
+      nodeSelector = {
+        "kubernetes.io/hostname" = "xavier-vm"
+      }
+      tolerations = [{
+        key      = "homelab/vm"
+        operator = "Equal"
+        value    = "firecracker"
+        effect   = "PreferNoSchedule"
+      }]
+    }
+  })
+}
