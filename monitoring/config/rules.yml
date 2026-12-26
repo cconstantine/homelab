@@ -128,3 +128,58 @@ groups:
         severity: warning
       annotations:
         summary: "{{ $labels.instance }} retransmitting {{ $value | humanizePercentage }} of TCP segments"
+
+  # Backups (backup/, backup-plan.md). kube-state-metrics only has
+  # last_successful_time once a scheduled run succeeds (a run made by hand
+  # with `kubectl create job --from` doesn't set it), so a CronJob with none
+  # is caught by *NeverSucceeded instead, measured from its creation.
+  - name: backups
+    rules:
+    - alert: BackupStale
+      expr: |
+        time() - kube_cronjob_status_last_successful_time{cronjob=~"backup-.*", cronjob!="backup-restore-test"} > 26 * 3600
+      for: 15m
+      labels:
+        severity: warning
+      annotations:
+        summary: "{{ $labels.namespace }}/{{ $labels.cronjob }} last succeeded {{ $value | humanizeDuration }} ago"
+    - alert: BackupNeverSucceeded
+      expr: |
+        (time() - kube_cronjob_created{cronjob=~"backup-.*", cronjob!="backup-restore-test"} > 26 * 3600)
+          unless on (namespace, cronjob) kube_cronjob_status_last_successful_time
+      for: 15m
+      labels:
+        severity: warning
+      annotations:
+        summary: "{{ $labels.namespace }}/{{ $labels.cronjob }} has never succeeded"
+    - alert: ZfsSnapshotsStale
+      expr: |
+        time() - kube_cronjob_status_last_successful_time{namespace="backup", cronjob="zfs-snapshots"} > 3 * 3600
+          or
+        ((time() - kube_cronjob_created{namespace="backup", cronjob="zfs-snapshots"} > 3 * 3600)
+          unless on (namespace, cronjob) kube_cronjob_status_last_successful_time)
+      for: 15m
+      labels:
+        severity: warning
+      annotations:
+        summary: "No hourly ZFS snapshot of /storage for {{ $value | humanizeDuration }}"
+    - alert: ResticPruneStale
+      expr: |
+        time() - kube_cronjob_status_last_successful_time{namespace="backup", cronjob="restic-prune"} > 8 * 86400
+          or
+        ((time() - kube_cronjob_created{namespace="backup", cronjob="restic-prune"} > 8 * 86400)
+          unless on (namespace, cronjob) kube_cronjob_status_last_successful_time)
+      labels:
+        severity: warning
+      annotations:
+        summary: "restic prune/check hasn't succeeded in {{ $value | humanizeDuration }}"
+    - alert: BackupRestoreTestStale
+      expr: |
+        time() - kube_cronjob_status_last_successful_time{namespace="backup", cronjob="backup-restore-test"} > 32 * 86400
+          or
+        ((time() - kube_cronjob_created{namespace="backup", cronjob="backup-restore-test"} > 32 * 86400)
+          unless on (namespace, cronjob) kube_cronjob_status_last_successful_time)
+      labels:
+        severity: warning
+      annotations:
+        summary: "The monthly backup restore test hasn't passed in {{ $value | humanizeDuration }}"

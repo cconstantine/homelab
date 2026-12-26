@@ -15,6 +15,10 @@ locals {
     "deployments",
     "statefulsets",
     "daemonsets",
+    # Backup CronJobs (backup/): BackupStale reads
+    # kube_cronjob_status_last_successful_time.
+    "cronjobs",
+    "jobs",
   ]
 }
 
@@ -38,6 +42,11 @@ resource "kubernetes_cluster_role" "kube_state_metrics" {
   rule {
     api_groups = ["apps"]
     resources  = ["deployments", "statefulsets", "daemonsets"]
+    verbs      = ["list", "watch"]
+  }
+  rule {
+    api_groups = ["batch"]
+    resources  = ["cronjobs", "jobs"]
     verbs      = ["list", "watch"]
   }
 }

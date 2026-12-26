@@ -18,7 +18,8 @@ distributor:
 
 backend_worker:
   compaction:
-    block_retention: 336h
+    # 30 days of traces (2026-12-25); ~650M per 14 days, well inside tempo-data.
+    block_retention: 720h
 
 storage:
   trace:
