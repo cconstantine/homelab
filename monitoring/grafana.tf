@@ -1,21 +1,3 @@
-# The homelab volume Grafana used until it moved to xavier-vm (2026-12-25),
-# kept as the way back. Remove it once that's no longer wanted.
-resource "kubernetes_persistent_volume_claim" "grafana_data" {
-  metadata {
-    name      = "grafana-data"
-    namespace = kubernetes_namespace.monitoring.metadata.0.name
-  }
-  wait_until_bound = false
-  spec {
-    access_modes = ["ReadWriteOnce"]
-    resources {
-      requests = {
-        storage = "5Gi"
-      }
-    }
-  }
-}
-
 # Grafana runs on xavier-vm (2026-12-25), to free homelab for other
 # workloads. local-path puts this on the VM's data disk, under
 # /var/lib/rancher/k3s/storage, on the node of the first pod to use it.

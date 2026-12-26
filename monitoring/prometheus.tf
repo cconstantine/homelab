@@ -16,46 +16,10 @@ resource "kubernetes_service" "prometheus" {
   }
 }
 
-resource "kubernetes_persistent_volume" "prometheus_local_data" {
-  metadata {
-    name = "prometheus-local-data"
-    labels = {
-      type = "local"
-      app  = "prometheus"
-    }
-  }
-  spec {
-    capacity = {
-      storage = "100Gi"
-    }
-    access_modes                     = ["ReadWriteOnce"]
-    persistent_volume_reclaim_policy = "Retain"
-    storage_class_name               = "local-storage"
-    persistent_volume_source {
-      local {
-        path = "/storage/prometheus/data"
-      }
-    }
-    node_affinity {
-      required {
-        node_selector_term {
-          match_expressions {
-            key      = "kubernetes.io/hostname"
-            operator = "In"
-            values   = ["homelab"]
-          }
-        }
-      }
-    }
-  }
-}
-
 # Prometheus runs on xavier-vm (2026-12-25), to free homelab for other
 # workloads: its data is on the VM's 649GB data disk (vdb, /var/lib/rancher).
-# The homelab PV above stays, Released, with the data as of the move: the way
-# back is to stop Prometheus, copy the data back, delete the PVC, clear that
-# PV's claimRef and point the nodeSelector at homelab. Once that's no longer
-# wanted, remove it and /storage/prometheus/data on homelab.
+# The homelab copy from before the move was removed on 2026-12-26; the restic
+# backup (backup/, backup-plan.md) is the way back now.
 resource "kubernetes_persistent_volume" "prometheus_xavier_data" {
   metadata {
     name = "prometheus-xavier-data"

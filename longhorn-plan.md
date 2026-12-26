@@ -233,7 +233,9 @@ stay small there and never be the reason Strata is OOM-killed.
 `homelab/longhorn-control` nodes. It landed on `cachyos-x8664`. Data was copied
 with Prowlarr stopped; all files matched by checksum (except `logs.db`, whose WAL
 the integrity check folded in) and both databases passed `integrity_check`. The
-old `prowlarr-config` PVC and PV are still in Terraform, unused, as the rollback.
+old `prowlarr-config` PVC and PV were kept, unused, as the rollback until
+2026-12-26, when the nightly `backup-prowlarr` job (`backup-plan.md`) replaced
+them.
 Longhorn on `ryzen` with one replica: about 217 Mi.
 
 **Backup and restore verified 2026-11-09.** Backup target is

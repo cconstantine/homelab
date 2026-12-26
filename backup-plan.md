@@ -34,9 +34,14 @@ Code: `backup/` (module), `backup.tf`, alerts in
    every host (`no_root_squash`), but without `crossmnt`/`nohide` nfsd doesn't
    cross into a child filesystem. The dataset Job fails if that ever changes.
 
-**The repo password**: `terraform output -raw backup_restic_password`. Keep a
-copy in the password manager. The k3s datastore is itself in this repo, so
-without an outside copy a lost cluster means a locked repo.
+**The repo password** is in the `backup/restic-local-repo` Secret, and in every
+`backup-*-restic` Secret:
+
+    kubectl get secret -n backup restic-local-repo \
+      -o jsonpath='{.data.RESTIC_PASSWORD}' | base64 -d; echo
+
+Keep a copy in the password manager. The k3s datastore is itself in this
+repo, so without an outside copy a lost cluster means a locked repo.
 
 ## Jobs
 
@@ -151,14 +156,21 @@ From the repo on disk, since the cluster is down. Stop k3s, then move
       | jq -r .data.tfstate | base64 -d | gunzip > restored.tfstate
     terraform state push restored.tfstate   # check its serial and lineage first
 
-## Cleanup still to do
+## Cleanup done
 
-Only after the first restore test passes:
+On 2026-12-26, after the first restore test passed:
 
-- the Released `prometheus-local-data` PV, `/storage/prometheus` and
-  `/storage/prometheus_snapshot` (~370G). This is the way back from the move
-  to xavier-vm (`monitoring/prometheus.tf`).
-- the old `grafana-data` PVC on homelab, and `grafana.db.bak-10.1.9` in
-  `grafana-data-xavier`.
-- the old `prowlarr-config` PV/PVC and `/storage/arr/prowlarr`. They're the
-  Longhorn move's rollback (`arr-stack/prowlarr.tf`).
+- Deleted `/storage/prometheus` (268G), the homelab copy from before
+  Prometheus moved to xavier-vm, and dropped its `prometheus-local-data` PV
+  from Terraform.
+- Deleted `/storage/prometheus_snapshot` (104G), an admin snapshot from
+  2024-09-02 with metrics for 2023-09-01..2024-09-02. It was older than the
+  live TSDB's 365 days, so those metrics are gone; that was intended.
+- Dropped the old `grafana-data` PVC on homelab from Terraform; local-path
+  deleted its data. Deleted `grafana.db.bak-10.1.9`
+  from `grafana-data-xavier`.
+- Deleted `/storage/arr/prowlarr` and dropped its `prowlarr-config` PV/PVC
+  from Terraform. They were the Longhorn move's rollback.
+
+The ZFS snapshots of `storage` hold the deleted files (~370G) for up to 14
+more days, so that space comes back as they expire.

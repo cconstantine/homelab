@@ -1,64 +1,6 @@
-resource "kubernetes_persistent_volume" "prowlarr_config" {
-  metadata {
-    name = "arr-prowlarr-config"
-    labels = {
-      type = "local"
-      app  = "arr"
-      use  = "prowlarr-config"
-    }
-  }
-  spec {
-    capacity = {
-      storage = "1Gi"
-    }
-    access_modes                     = ["ReadWriteOnce"]
-    storage_class_name               = local.local_storage_class
-    persistent_volume_reclaim_policy = "Retain"
-    persistent_volume_source {
-      local {
-        path = "/storage/arr/prowlarr/config"
-      }
-    }
-    node_affinity {
-      required {
-        node_selector_term {
-          match_expressions {
-            key      = "kubernetes.io/hostname"
-            operator = "In"
-            values   = [local.config_node]
-          }
-        }
-      }
-    }
-  }
-}
-
-resource "kubernetes_persistent_volume_claim" "prowlarr_config" {
-  metadata {
-    name      = "prowlarr-config"
-    namespace = kubernetes_namespace.namespace.metadata.0.name
-  }
-  spec {
-    access_modes       = ["ReadWriteOnce"]
-    storage_class_name = local.local_storage_class
-    resources {
-      requests = {
-        storage = "1Gi"
-      }
-    }
-    selector {
-      match_labels = {
-        type = "local"
-        app  = "arr"
-        use  = "prowlarr-config"
-      }
-    }
-  }
-}
-
-# Prowlarr is the Longhorn trial (longhorn-plan.md, phase 2). Its data was
-# copied here from prowlarr-config above, which is kept, unused, as the
-# rollback: its PV is Retain and still points at /storage/arr/prowlarr/config.
+# Prowlarr is the Longhorn trial (longhorn-plan.md, phase 2). The old
+# /storage/arr/prowlarr/config volume it was copied from was removed on
+# 2026-12-26; backup-prowlarr (backup/) is the way back now.
 resource "kubernetes_persistent_volume_claim" "prowlarr_config_longhorn" {
   metadata {
     name      = "prowlarr-config-longhorn"
