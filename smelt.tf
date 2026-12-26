@@ -72,6 +72,7 @@ module "smelt" {
     # also get 2 days rather than 30 (the user, 2026-11-21).
     SANDBOX_STORAGE_REMOVAL_DAYS      = "2"
     SANDBOX_USER_STOPPED_STORAGE_DAYS = "2"
+    SANDBOX_PRIORITY_CLASS_NAME       = "smelt-sandbox"
     # Sandbox storage claims: the
     # claims take the cluster's default class — k3s's stock local-path, a
     # Delete reclaim with a provisioner, unlike the hand-made PVs behind the
