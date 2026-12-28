@@ -22,9 +22,11 @@ resource "kubernetes_config_map" "discrete_device_plugin_config" {
     name      = "discrete-device-plugin-config"
     namespace = kubernetes_namespace.namespace.metadata.0.name
   }
-  # Three time-slicing slots on homelab's RTX 3070: Frigate, Jellyfin and
-  # llama-cpp-homelab (ai/llama_cpp_homelab.tf). They share compute, not
-  # memory: each has to fit beside the others.
+  # Five time-slicing slots on homelab's RTX 3070: Frigate, Jellyfin,
+  # llama-cpp-homelab (ai/llama_cpp_homelab.tf), and two for smelt's GPU
+  # desktops. A slot is only a scheduling ticket: a lone busy pod gets the
+  # whole card, busy pods split it. They share compute, not memory: the 8 GB
+  # of VRAM is first come, first served, so each has to fit beside the others.
   data = {
     "config.yaml" = <<-EOF
       version: v1
@@ -32,7 +34,7 @@ resource "kubernetes_config_map" "discrete_device_plugin_config" {
         timeSlicing:
           resources:
           - name: nvidia.com/gpu
-            replicas: 3
+            replicas: 5
     EOF
   }
 }
