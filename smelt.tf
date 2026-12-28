@@ -73,6 +73,9 @@ module "smelt" {
     SANDBOX_STORAGE_REMOVAL_DAYS      = "2"
     SANDBOX_USER_STOPPED_STORAGE_DAYS = "2"
     SANDBOX_PRIORITY_CLASS_NAME       = "smelt-sandbox"
+    SANDBOX_GPU_RESOURCE              = "nvidia.com/gpu"
+    SANDBOX_GPU_RUNTIME_CLASS         = "nvidia"
+    SANDBOX_GPU_ENV                   = "NVIDIA_DRIVER_CAPABILITIES=all __GLX_VENDOR_LIBRARY_NAME=nvidia"
     # Sandbox storage claims: the
     # claims take the cluster's default class — k3s's stock local-path, a
     # Delete reclaim with a provisioner, unlike the hand-made PVs behind the
