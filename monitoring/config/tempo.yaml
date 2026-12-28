@@ -29,6 +29,24 @@ storage:
     local:
       path: /var/tempo/blocks
 
+# Agents' spans (service smelt-agent) are sent when they end and can be hours
+# or days long. A block's time range normally ignores a start more than 2m
+# before the span arrives, and TraceQL metrics then skip that span: on
+# 2026-12-27 they counted 26 of 67 seats and 5% of seat time. This keeps real
+# starts up to a week back (probed on 3.1.0: only the live store's setting
+# matters). The smelt dashboard's per-ticket panels depend on it.
+live_store:
+  wal:
+    ingestion_time_range_slack: 168h
+
+# Let searches and TraceQL metrics cover all 30 days kept (block_retention);
+# the defaults stop at 7 days and 24 hours.
+query_frontend:
+  search:
+    max_duration: 720h
+  metrics:
+    max_duration: 720h
+
 # Span metrics (SME-905): the metrics-generator turns spans into the
 # traces_spanmetrics_* histograms and remote-writes them into Prometheus
 # (which runs --web.enable-remote-write-receiver for this, prometheus.tf).
