@@ -78,6 +78,14 @@ resource "kubernetes_deployment" "tempo" {
           image = "grafana/tempo:3.1.0"
           args  = ["-target=all", "-config.file=/etc/tempo/tempo.yaml"]
 
+          # Go collects garbage by its own schedule, not the container's limit:
+          # with 2Gi and no GOMEMLIMIT it planned its next collection at 3.9 GiB,
+          # so steady queries from an open dashboard got it killed (2026-12-27).
+          env {
+            name  = "GOMEMLIMIT"
+            value = "3GiB"
+          }
+
           port {
             name           = "http"
             container_port = 3200
@@ -97,7 +105,7 @@ resource "kubernetes_deployment" "tempo" {
               memory = "640Mi"
             }
             limits = {
-              memory = "2Gi"
+              memory = "4Gi"
             }
           }
 

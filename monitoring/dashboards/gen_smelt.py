@@ -20,139 +20,7 @@
 import json
 import sys
 
-PROM = {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}
-TEMPO = {"type": "tempo", "uid": "tempo"}
-
-# Fixed colour per thing, not per rank (dark steps of a colourblind-checked set).
-BLUE, ORANGE, AQUA, YELLOW, MAGENTA, RED = "#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#dc3c3d"
-
-NS = 'kubernetes_namespace="smelt-park"'
-AGENT = 'resource.service.name="smelt-agent"'
-TICKET = 'span.smelt.prop.ticket=~"$ticket"'
-
-# Shown on every panel that sums Tempo spans.
-SHORT = " Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml)."
-
-_id = [0]
-
-
-def nid():
-    _id[0] += 1
-    return _id[0]
-
-
-def gp(x, y, w, h):
-    return {"x": x, "y": y, "w": w, "h": h}
-
-
-def spans(name, what="calls_total", window="$__range", by="", service="smelt", extra=""):
-    """increase() of a span metric; name is a regex."""
-    group = f" by ({by})" if by else ""
-    return f'sum{group} (increase(traces_spanmetrics_{what}{{service="{service}", span_name=~"{name}"{extra}}}[{window}]))'
-
-
-# A merge or a PR counts only when its tool call succeeded.
-OK = ', status_code!="STATUS_CODE_ERROR"'
-MERGED = "tool mcp__Github__merge_pull_request"
-OPENED = "tool mcp__Github__create_pull_request"
-
-
-def prom(expr, legend="", ref="A", instant=False, interval=None):
-    t = {"refId": ref, "datasource": PROM, "expr": expr, "legendFormat": legend, "range": not instant, "instant": instant}
-    if interval:
-        t["interval"] = interval
-    return t
-
-
-def traceql(query, **kw):
-    return {"refId": "A", "datasource": TEMPO, "queryType": "traceql", "query": query, "limit": 200, **kw}
-
-
-def kind_sum(selector, fn, by):
-    return traceql(f"{{{AGENT} && {selector}}} | {fn} by ({by})", metricsQueryType="instant")
-
-
-def thr(*steps):
-    return {"mode": "absolute", "steps": [{"color": c, "value": v} for c, v in steps]}
-
-
-PLAIN = thr(("text", None))
-BAD_AT_1 = thr(("green", None), ("red", 1))
-
-
-def colour(name, c, label=None):
-    props = [{"id": "color", "value": {"mode": "fixed", "fixedColor": c}}]
-    if label:
-        props.append({"id": "displayName", "value": label})
-    return {"matcher": {"id": "byName", "options": name}, "properties": props}
-
-
-def panel(kind, title, pos, targets, desc, options, defaults, overrides=(), ds=PROM, **extra):
-    return {"type": kind, "id": nid(), "title": title, "description": desc, "datasource": ds, "gridPos": pos,
-            "targets": targets, "options": options,
-            "fieldConfig": {"defaults": defaults, "overrides": list(overrides)}, **extra}
-
-
-def row(title, y):
-    return {"type": "row", "id": nid(), "title": title, "collapsed": False, "gridPos": gp(0, y, 24, 1), "panels": []}
-
-
-def stat(title, target, pos, desc, unit="none", decimals=0, thresholds=PLAIN, mappings=(), ds=PROM, **extra):
-    return panel("stat", title, pos, [target], desc,
-                 {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
-                  "colorMode": "value", "graphMode": "none", "textMode": "value", "justifyMode": "auto"},
-                 {"unit": unit, "decimals": decimals, "thresholds": thresholds, "color": {"mode": "thresholds"},
-                  "mappings": list(mappings), "noValue": "–"}, ds=ds, **extra)
-
-
-def graph(title, targets, pos, desc, unit="none", decimals=None, bars=False, stack=False, overrides=(), legend=None, soft_max=None, **extra):
-    d = {"unit": unit, "min": 0, "color": {"mode": "palette-classic"},
-         "custom": {"axisSoftMax": soft_max, "drawStyle": "bars" if bars else "line", "lineWidth": 1 if bars else 2, "fillOpacity": 80 if bars else 0,
-                    "showPoints": "never", "spanNulls": False, "barWidthFactor": 0.8,
-                    "stacking": {"mode": "normal" if stack else "none", "group": "A"}}}
-    if decimals is not None:
-        d["decimals"] = decimals
-    show = len(targets) > 1 or "{{" in targets[0].get("legendFormat", "") if legend is None else legend
-    return panel("timeseries", title, pos, targets, desc,
-                 {"legend": {"showLegend": show, "displayMode": "list", "placement": "bottom", "calcs": []},
-                  "tooltip": {"mode": "multi", "sort": "desc"}}, d, overrides, **extra)
-
-
-def bars(title, target, pos, desc, unit="s", decimals=None, ds=TEMPO):
-    """A name and a bar per series, longest first. A table, because the bar gauge drops the name of a lone bar."""
-    d = {"unit": unit, "min": 0, "color": {"mode": "fixed", "fixedColor": BLUE}, "custom": {"align": "left"}}
-    if decimals is not None:
-        d["decimals"] = decimals
-    if ds is TEMPO:
-        desc += SHORT
-    return panel("table", title, pos, [target], desc, {"showHeader": False, "cellHeight": "sm"}, d,
-                 [{"matcher": {"id": "byName", "options": "Last *"},
-                   "properties": [{"id": "custom.cellOptions", "value": {"type": "gauge", "mode": "basic", "valueDisplayMode": "text"}}]}],
-                 ds=ds, transformations=ROWS + [{"id": "sortBy", "options": {"sort": [{"field": "Last *", "desc": True}]}},
-                                                {"id": "limit", "options": {"limitField": 15}}])
-
-
-# Tempo answers an instant query with one frame per series, its labels in the
-# name: turn that into a row per series.
-ROWS = [{"id": "reduce", "options": {"reducers": ["lastNotNull"], "mode": "seriesToRows"}}]
-
-
-def matrix(title, query, pos, desc, across, unit, decimals=None, links=()):
-    """A row per ticket and a column per `across` label."""
-    d = {"unit": unit, "noValue": "", "custom": {"align": "auto", "filterable": False, "minWidth": 70}}
-    if decimals is not None:
-        d["decimals"] = decimals
-    pattern = r'/(?=.*ticket="\\?"?(?<Ticket>[^"\\]+))(?=.*' + across + r'="\\?"?(?<Col>[^"\\]+))/'
-    return panel("table", title, pos, [query], desc + SHORT,
-                 {"showHeader": True, "cellHeight": "sm"}, d,
-                 [{"matcher": {"id": "byRegexp", "options": "Ticket.*"},
-                   "properties": [{"id": "displayName", "value": "Ticket"}, {"id": "unit", "value": "string"},
-                                  {"id": "links", "value": list(links)}]}],
-                 ds=TEMPO,
-                 transformations=ROWS + [
-                     {"id": "extractFields", "options": {"source": "Field", "format": "regexp", "regExp": pattern, "replace": False, "keepTime": False}},
-                     {"id": "groupingToMatrix", "options": {"columnField": "Col", "rowField": "Ticket", "valueField": "Last *", "emptyValue": "null"}}])
-
+from smelt_panels import *
 
 p = []
 y = 0
@@ -206,31 +74,37 @@ p.append(bars("Failed commands by kind", kind_sum('span.smelt.kind="command" && 
               gp(12, y, 12, 8), "Commands that ended with a non-zero exit code. A failing test run is often the work itself (a test written first), so look for a change, not for zero.", unit="none", decimals=0))
 y += 8
 
-LINK = [{"title": "Show only ${__value.raw}", "url": "/d/smelt/smelt?${__url_time_range}&var-ticket=${__value.raw}"},
-        {"title": "Open ${__value.raw} in Linear", "url": "https://linear.app/smelt-agent/issue/${__value.raw}", "targetBlank": True}]
-p.append(matrix("Time per ticket, by kind of work",
-                kind_sum(TICKET, "sum_over_time(span:duration)", "span.smelt.prop.ticket, span.smelt.kind"),
-                gp(0, y, 12, 9), "Agent time on each ticket, all its seats added together. 'seat' is seats' whole lives, so it contains the others; wait.child is a seat idle until a child reports. Only tickets whose Driver was started with the ticket property (from 2026-12-27) appear, and only seats that have ended count in 'seat'.",
-                "smelt.kind", "s", links=LINK))
-p.append(matrix("Finished seats per ticket, by persona",
-                kind_sum(f'span.smelt.kind="seat" && {TICKET} && span.smelt.persona != nil', "count_over_time()", "span.smelt.prop.ticket, span.smelt.persona"),
-                gp(12, y, 12, 9), "How many seats of each persona a ticket used. More than one code-reviewer means extra review rounds; more than one ticket-driver means the Driver was replaced. Seats started without a persona are left out. A finished ticket-driver usually means the ticket is Done.",
-                "smelt.persona", "none", 0, links=LINK))
+SUMS = ", ".join(f"NULLIF(SUM(IF(v.`span.smelt.kind` = '\"{k}\"', v.__value__, 0)), 0) AS `{n}`" for k, n in [
+    ("seat", "Seats' lives"), ("inference", "Model"), ("command", "Commands"), ("tool", "Tools"), ("wait.child", "Wait: child"),
+    ("wait.parent", "Wait: parent"), ("wait.user", "Wait: you"), ("wait.room", "Wait: room"), ("compaction", "Compaction")])
+GAUGE = {"custom__cellOptions": {"type": "gauge", "mode": "basic", "valueDisplayMode": "text"}, "color": {"mode": "fixed", "fixedColor": BLUE}, "min": 0}
+PERSONAS = ", ".join(f"NULLIF(SUM(IF(v.`span.smelt.persona` = '\"{k}\"', v.__value__, 0)), 0) AS `{n}`" for k, n in [
+    ("ticket-driver", "Driver"), ("planner", "Planner"), ("developer", "Developer"), ("code-reviewer", "Reviewer"),
+    ("integrator", "Integrator"), ("deployer", "Deployer")]) + ", SUM(v.__value__) AS `All`"
+CALLS = f'span.smelt.kind="inference" && {TICKET}'
+p.extend(ticket_tables(
+    {"title": "Time per ticket, by kind of work", "pos": gp(0, y, 14, 9),
+     "desc": "Click a ticket for everything about it. Agent time on each ticket, all its seats added together. Seats' lives is each finished seat from start to end, so it contains the others; Wait: child is a seat idle until a child reports. Only tickets whose Driver was started with the ticket property (from 2026-12-27) appear.",
+     "selector": TICKET, "fn": "sum_over_time(span:duration)", "by": "span.smelt.kind", "columns": SUMS, "order": "3 DESC", "defaults": {"unit": "s"}},
+    {"title": "Finished seats per ticket, by persona", "pos": gp(14, y, 10, 9),
+     "desc": "How many seats of each persona a ticket used. More than one reviewer means extra review rounds; more than one driver means the Driver was replaced. A finished driver usually means the ticket is Done. All counts seats of any persona, or none.",
+     "selector": f'span.smelt.kind="seat" && {TICKET}', "fn": "count_over_time()", "by": "span.smelt.persona", "columns": PERSONAS, "order": "`All` DESC", "defaults": {"unit": "none", "decimals": 0}},
+    {"title": "Output tokens per ticket", "pos": gp(8, y + 9, 8, 8), "desc": "Tokens the models wrote for each ticket, every model together.",
+     "selector": CALLS, "fn": "sum_over_time(span.gen_ai.usage.output_tokens)", "columns": "SUM(v.__value__) AS `Tokens`", "order": "2 DESC", "defaults": {"unit": "short"}, "overrides": [by_name("Tokens", **GAUGE)]},
+    {"title": "Model cost per ticket", "pos": gp(16, y + 9, 8, 8), "desc": "Only calls smelt has a price for. Local models have none, so a ticket worked by them alone is missing here.",
+     "selector": f"{CALLS} && span.smelt.cost_usd != nil", "fn": "sum_over_time(span.smelt.cost_usd)", "columns": "SUM(v.__value__) AS `Cost`", "order": "2 DESC", "defaults": {"unit": "currencyUSD", "decimals": 2}, "overrides": [by_name("Cost", **GAUGE)]}))
 y += 9
 p.append(bars("Average seat length by persona", kind_sum('span.smelt.kind="seat"', "avg_over_time(span:duration)", "span.smelt.persona"),
               gp(0, y, 8, 8), "From start to finish, waiting included. All seats, whether or not they carry a ticket."))
-p.append(bars("Output tokens per ticket", kind_sum(f'span.smelt.kind="inference" && {TICKET}', "sum_over_time(span.gen_ai.usage.output_tokens)", "span.smelt.prop.ticket"),
-              gp(8, y, 8, 8), "Tokens the models wrote for each ticket, every model together.", unit="short"))
-p.append(bars("Model cost per ticket", kind_sum(f'span.smelt.kind="inference" && {TICKET} && span.smelt.cost_usd != nil', "sum_over_time(span.smelt.cost_usd)", "span.smelt.prop.ticket"),
-              gp(16, y, 8, 8), "Only calls smelt has a price for. Local models have none, so a ticket worked by them alone is missing here.", unit="currencyUSD", decimals=2))
 y += 8
 p.append(panel("table", "Finished seats", gp(0, y, 24, 9),
                [traceql(f'{{{AGENT} && span.smelt.kind="seat" && {TICKET}}} | select(span.smelt.prop.ticket, span.smelt.persona, span.smelt.model, span.smelt.conversation_id)', tableType="spans", spss=100)],
                "The seats behind the numbers above. The span link opens the ticket's whole trace. Tempo's search can leave out seats of a very long trace.",
                {"showHeader": True, "cellHeight": "sm", "sortBy": [{"displayName": "Start time", "desc": True}]},
-               {"custom": {"align": "auto"}}, ds=TEMPO,
+               {"custom": {"align": "auto"}},
+               [by_name("Ticket", links=[{"title": "Everything about ${__value.raw}", "url": "/d/smelt-ticket/smelt-ticket?var-ticket=${__value.raw}&var-trace=${__data.fields.traceIdHidden}&${__url_time_range}"}])], ds=TEMPO,
                transformations=[{"id": "organize", "options": {
-                   "excludeByName": {k: True for k in ("traceIdHidden", "traceService", "traceName", "name", "service.name", "smelt.kind")},
+                   "excludeByName": {k: True for k in ("traceService", "traceName", "name", "service.name", "smelt.kind")},
                    "indexByName": {"Start time": 0, "smelt.prop.ticket": 1, "smelt.persona": 2, "Duration": 3, "smelt.model": 4, "smelt.conversation_id": 5, "Span ID": 6},
                    "renameByName": {"smelt.prop.ticket": "Ticket", "smelt.persona": "Persona", "smelt.model": "Model", "smelt.conversation_id": "Conversation"}}}]))
 y += 9

@@ -1272,28 +1272,113 @@
       "type": "table",
       "id": 17,
       "title": "Time per ticket, by kind of work",
-      "description": "Agent time on each ticket, all its seats added together. 'seat' is seats' whole lives, so it contains the others; wait.child is a seat idle until a child reports. Only tickets whose Driver was started with the ticket property (from 2026-12-27) appear, and only seats that have ended count in 'seat'. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
+      "description": "Click a ticket for everything about it. Agent time on each ticket, all its seats added together. Seats' lives is each finished seat from start to end, so it contains the others; Wait: child is a seat idle until a child reports. Only tickets whose Driver was started with the ticket property (from 2026-12-27) appear. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
       "datasource": {
-        "type": "tempo",
-        "uid": "tempo"
+        "type": "datasource",
+        "uid": "-- Mixed --"
       },
       "gridPos": {
         "x": 0,
         "y": 31,
-        "w": 12,
+        "w": 14,
         "h": 9
       },
       "targets": [
         {
-          "refId": "A",
+          "refId": "v0",
           "datasource": {
             "type": "tempo",
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{resource.service.name=\"smelt-agent\" && span.smelt.prop.ticket=~\"$ticket\"} | sum_over_time(span:duration) by (span.smelt.prop.ticket, span.smelt.kind)",
+          "query": "{resource.service.name=\"smelt-agent\" && span.smelt.prop.ticket=~\"$ticket\"} | sum_over_time(span:duration) by (span.smelt.prop.ticket, trace:id, span.smelt.kind)",
           "limit": 200,
-          "metricsQueryType": "instant"
+          "metricsQueryType": "instant",
+          "hide": true
+        },
+        {
+          "refId": "table0",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "sql",
+          "expression": "WITH v AS (\n  SELECT REPLACE(`span.smelt.prop.ticket`, '\"', '') AS ticket, v0.* FROM v0\n), seen AS (\n  SELECT REPLACE(`span.smelt.prop.ticket`, '\"', '') AS ticket, REPLACE(`trace:id`, '\"', '') AS trace,\n    UNIX_TIMESTAMP(time) * 1000 AS t, __value__ AS n FROM seen_at\n), step AS (\n  SELECT IF(COUNT(DISTINCT t) > 1, (MAX(t) - MIN(t)) / (COUNT(DISTINCT t) - 1), 3600000) AS ms FROM seen\n), tr AS (\n  SELECT ticket, trace, MIN(t) AS t0, MAX(t) AS t1 FROM seen WHERE n > 0 GROUP BY ticket, trace\n), link AS (\n  SELECT ticket, CONCAT(GROUP_CONCAT(CONCAT('&var-trace=', trace) ORDER BY t0 SEPARATOR ''),\n    '&from=', CAST(MIN(t0 - ms) AS SIGNED), '&to=', CAST(MAX(t1 + ms) AS SIGNED)) AS link\n  FROM tr CROSS JOIN step GROUP BY ticket\n)\nSELECT v.ticket AS `Ticket`, NULLIF(SUM(IF(v.`span.smelt.kind` = '\"seat\"', v.__value__, 0)), 0) AS `Seats' lives`, NULLIF(SUM(IF(v.`span.smelt.kind` = '\"inference\"', v.__value__, 0)), 0) AS `Model`, NULLIF(SUM(IF(v.`span.smelt.kind` = '\"command\"', v.__value__, 0)), 0) AS `Commands`, NULLIF(SUM(IF(v.`span.smelt.kind` = '\"tool\"', v.__value__, 0)), 0) AS `Tools`, NULLIF(SUM(IF(v.`span.smelt.kind` = '\"wait.child\"', v.__value__, 0)), 0) AS `Wait: child`, NULLIF(SUM(IF(v.`span.smelt.kind` = '\"wait.parent\"', v.__value__, 0)), 0) AS `Wait: parent`, NULLIF(SUM(IF(v.`span.smelt.kind` = '\"wait.user\"', v.__value__, 0)), 0) AS `Wait: you`, NULLIF(SUM(IF(v.`span.smelt.kind` = '\"wait.room\"', v.__value__, 0)), 0) AS `Wait: room`, NULLIF(SUM(IF(v.`span.smelt.kind` = '\"compaction\"', v.__value__, 0)), 0) AS `Compaction`, link.link AS link\nFROM v JOIN link ON v.ticket = link.ticket GROUP BY v.ticket, link.link ORDER BY 3 DESC"
+        },
+        {
+          "refId": "v1",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"smelt-agent\" && span.smelt.kind=\"seat\" && span.smelt.prop.ticket=~\"$ticket\"} | count_over_time() by (span.smelt.prop.ticket, trace:id, span.smelt.persona)",
+          "limit": 200,
+          "metricsQueryType": "instant",
+          "hide": true
+        },
+        {
+          "refId": "table1",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "sql",
+          "expression": "WITH v AS (\n  SELECT REPLACE(`span.smelt.prop.ticket`, '\"', '') AS ticket, v1.* FROM v1\n), seen AS (\n  SELECT REPLACE(`span.smelt.prop.ticket`, '\"', '') AS ticket, REPLACE(`trace:id`, '\"', '') AS trace,\n    UNIX_TIMESTAMP(time) * 1000 AS t, __value__ AS n FROM seen_at\n), step AS (\n  SELECT IF(COUNT(DISTINCT t) > 1, (MAX(t) - MIN(t)) / (COUNT(DISTINCT t) - 1), 3600000) AS ms FROM seen\n), tr AS (\n  SELECT ticket, trace, MIN(t) AS t0, MAX(t) AS t1 FROM seen WHERE n > 0 GROUP BY ticket, trace\n), link AS (\n  SELECT ticket, CONCAT(GROUP_CONCAT(CONCAT('&var-trace=', trace) ORDER BY t0 SEPARATOR ''),\n    '&from=', CAST(MIN(t0 - ms) AS SIGNED), '&to=', CAST(MAX(t1 + ms) AS SIGNED)) AS link\n  FROM tr CROSS JOIN step GROUP BY ticket\n)\nSELECT v.ticket AS `Ticket`, NULLIF(SUM(IF(v.`span.smelt.persona` = '\"ticket-driver\"', v.__value__, 0)), 0) AS `Driver`, NULLIF(SUM(IF(v.`span.smelt.persona` = '\"planner\"', v.__value__, 0)), 0) AS `Planner`, NULLIF(SUM(IF(v.`span.smelt.persona` = '\"developer\"', v.__value__, 0)), 0) AS `Developer`, NULLIF(SUM(IF(v.`span.smelt.persona` = '\"code-reviewer\"', v.__value__, 0)), 0) AS `Reviewer`, NULLIF(SUM(IF(v.`span.smelt.persona` = '\"integrator\"', v.__value__, 0)), 0) AS `Integrator`, NULLIF(SUM(IF(v.`span.smelt.persona` = '\"deployer\"', v.__value__, 0)), 0) AS `Deployer`, SUM(v.__value__) AS `All`, link.link AS link\nFROM v JOIN link ON v.ticket = link.ticket GROUP BY v.ticket, link.link ORDER BY `All` DESC"
+        },
+        {
+          "refId": "v2",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"smelt-agent\" && span.smelt.kind=\"inference\" && span.smelt.prop.ticket=~\"$ticket\"} | sum_over_time(span.gen_ai.usage.output_tokens) by (span.smelt.prop.ticket, trace:id)",
+          "limit": 200,
+          "metricsQueryType": "instant",
+          "hide": true
+        },
+        {
+          "refId": "table2",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "sql",
+          "expression": "WITH v AS (\n  SELECT REPLACE(`span.smelt.prop.ticket`, '\"', '') AS ticket, v2.* FROM v2\n), seen AS (\n  SELECT REPLACE(`span.smelt.prop.ticket`, '\"', '') AS ticket, REPLACE(`trace:id`, '\"', '') AS trace,\n    UNIX_TIMESTAMP(time) * 1000 AS t, __value__ AS n FROM seen_at\n), step AS (\n  SELECT IF(COUNT(DISTINCT t) > 1, (MAX(t) - MIN(t)) / (COUNT(DISTINCT t) - 1), 3600000) AS ms FROM seen\n), tr AS (\n  SELECT ticket, trace, MIN(t) AS t0, MAX(t) AS t1 FROM seen WHERE n > 0 GROUP BY ticket, trace\n), link AS (\n  SELECT ticket, CONCAT(GROUP_CONCAT(CONCAT('&var-trace=', trace) ORDER BY t0 SEPARATOR ''),\n    '&from=', CAST(MIN(t0 - ms) AS SIGNED), '&to=', CAST(MAX(t1 + ms) AS SIGNED)) AS link\n  FROM tr CROSS JOIN step GROUP BY ticket\n)\nSELECT v.ticket AS `Ticket`, SUM(v.__value__) AS `Tokens`, link.link AS link\nFROM v JOIN link ON v.ticket = link.ticket GROUP BY v.ticket, link.link ORDER BY 2 DESC"
+        },
+        {
+          "refId": "v3",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"smelt-agent\" && span.smelt.kind=\"inference\" && span.smelt.prop.ticket=~\"$ticket\" && span.smelt.cost_usd != nil} | sum_over_time(span.smelt.cost_usd) by (span.smelt.prop.ticket, trace:id)",
+          "limit": 200,
+          "metricsQueryType": "instant",
+          "hide": true
+        },
+        {
+          "refId": "table3",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "sql",
+          "expression": "WITH v AS (\n  SELECT REPLACE(`span.smelt.prop.ticket`, '\"', '') AS ticket, v3.* FROM v3\n), seen AS (\n  SELECT REPLACE(`span.smelt.prop.ticket`, '\"', '') AS ticket, REPLACE(`trace:id`, '\"', '') AS trace,\n    UNIX_TIMESTAMP(time) * 1000 AS t, __value__ AS n FROM seen_at\n), step AS (\n  SELECT IF(COUNT(DISTINCT t) > 1, (MAX(t) - MIN(t)) / (COUNT(DISTINCT t) - 1), 3600000) AS ms FROM seen\n), tr AS (\n  SELECT ticket, trace, MIN(t) AS t0, MAX(t) AS t1 FROM seen WHERE n > 0 GROUP BY ticket, trace\n), link AS (\n  SELECT ticket, CONCAT(GROUP_CONCAT(CONCAT('&var-trace=', trace) ORDER BY t0 SEPARATOR ''),\n    '&from=', CAST(MIN(t0 - ms) AS SIGNED), '&to=', CAST(MAX(t1 + ms) AS SIGNED)) AS link\n  FROM tr CROSS JOIN step GROUP BY ticket\n)\nSELECT v.ticket AS `Ticket`, SUM(v.__value__) AS `Cost`, link.link AS link\nFROM v JOIN link ON v.ticket = link.ticket GROUP BY v.ticket, link.link ORDER BY 2 DESC"
+        },
+        {
+          "refId": "seen_at",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"smelt-agent\" && span.smelt.prop.ticket=~\"$ticket\"} | count_over_time() by (span.smelt.prop.ticket, trace:id)",
+          "limit": 200,
+          "metricsQueryType": "range",
+          "hide": true
         }
       ],
       "options": {
@@ -1302,25 +1387,20 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
-          "noValue": "",
           "custom": {
             "align": "auto",
-            "filterable": false,
             "minWidth": 70
-          }
+          },
+          "noValue": "",
+          "unit": "s"
         },
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "Ticket.*"
+              "id": "byName",
+              "options": "Ticket"
             },
             "properties": [
-              {
-                "id": "displayName",
-                "value": "Ticket"
-              },
               {
                 "id": "unit",
                 "value": "string"
@@ -1329,15 +1409,34 @@
                 "id": "links",
                 "value": [
                   {
-                    "title": "Show only ${__value.raw}",
-                    "url": "/d/smelt/smelt?${__url_time_range}&var-ticket=${__value.raw}"
-                  },
-                  {
-                    "title": "Open ${__value.raw} in Linear",
-                    "url": "https://linear.app/smelt-agent/issue/${__value.raw}",
-                    "targetBlank": true
+                    "title": "Everything about ${__data.fields.Ticket}",
+                    "url": "/d/smelt-ticket/smelt-ticket?var-ticket=${__data.fields.Ticket}${__data.fields.link:raw}"
                   }
                 ]
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "link"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": true,
+                  "tooltip": true
+                }
+              },
+              {
+                "id": "custom.hidden",
+                "value": true
               }
             ]
           }
@@ -1345,61 +1444,38 @@
       },
       "transformations": [
         {
-          "id": "reduce",
+          "id": "filterByRefId",
           "options": {
-            "reducers": [
-              "lastNotNull"
-            ],
-            "mode": "seriesToRows"
-          }
-        },
-        {
-          "id": "extractFields",
-          "options": {
-            "source": "Field",
-            "format": "regexp",
-            "regExp": "/(?=.*ticket=\"\\\\?\"?(?<Ticket>[^\"\\\\]+))(?=.*smelt.kind=\"\\\\?\"?(?<Col>[^\"\\\\]+))/",
-            "replace": false,
-            "keepTime": false
-          }
-        },
-        {
-          "id": "groupingToMatrix",
-          "options": {
-            "columnField": "Col",
-            "rowField": "Ticket",
-            "valueField": "Last *",
-            "emptyValue": "null"
+            "include": "table0"
           }
         }
-      ]
+      ],
+      "maxDataPoints": 16
     },
     {
       "type": "table",
-      "id": 18,
+      "id": 19,
       "title": "Finished seats per ticket, by persona",
-      "description": "How many seats of each persona a ticket used. More than one code-reviewer means extra review rounds; more than one ticket-driver means the Driver was replaced. Seats started without a persona are left out. A finished ticket-driver usually means the ticket is Done. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
+      "description": "How many seats of each persona a ticket used. More than one reviewer means extra review rounds; more than one driver means the Driver was replaced. A finished driver usually means the ticket is Done. All counts seats of any persona, or none. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
       "datasource": {
-        "type": "tempo",
-        "uid": "tempo"
+        "type": "datasource",
+        "uid": "-- Dashboard --"
       },
       "gridPos": {
-        "x": 12,
+        "x": 14,
         "y": 31,
-        "w": 12,
+        "w": 10,
         "h": 9
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "tempo",
-            "uid": "tempo"
+            "type": "datasource",
+            "uid": "-- Dashboard --"
           },
-          "queryType": "traceql",
-          "query": "{resource.service.name=\"smelt-agent\" && span.smelt.kind=\"seat\" && span.smelt.prop.ticket=~\"$ticket\" && span.smelt.persona != nil} | count_over_time() by (span.smelt.prop.ticket, span.smelt.persona)",
-          "limit": 200,
-          "metricsQueryType": "instant"
+          "panelId": 17,
+          "withTransforms": false
         }
       ],
       "options": {
@@ -1408,26 +1484,21 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
-          "noValue": "",
           "custom": {
             "align": "auto",
-            "filterable": false,
             "minWidth": 70
           },
+          "noValue": "",
+          "unit": "none",
           "decimals": 0
         },
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "Ticket.*"
+              "id": "byName",
+              "options": "Ticket"
             },
             "properties": [
-              {
-                "id": "displayName",
-                "value": "Ticket"
-              },
               {
                 "id": "unit",
                 "value": "string"
@@ -1436,15 +1507,34 @@
                 "id": "links",
                 "value": [
                   {
-                    "title": "Show only ${__value.raw}",
-                    "url": "/d/smelt/smelt?${__url_time_range}&var-ticket=${__value.raw}"
-                  },
-                  {
-                    "title": "Open ${__value.raw} in Linear",
-                    "url": "https://linear.app/smelt-agent/issue/${__value.raw}",
-                    "targetBlank": true
+                    "title": "Everything about ${__data.fields.Ticket}",
+                    "url": "/d/smelt-ticket/smelt-ticket?var-ticket=${__data.fields.Ticket}${__data.fields.link:raw}"
                   }
                 ]
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "link"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": true,
+                  "tooltip": true
+                }
+              },
+              {
+                "id": "custom.hidden",
+                "value": true
               }
             ]
           }
@@ -1452,38 +1542,263 @@
       },
       "transformations": [
         {
-          "id": "reduce",
+          "id": "filterByRefId",
           "options": {
-            "reducers": [
-              "lastNotNull"
-            ],
-            "mode": "seriesToRows"
-          }
-        },
-        {
-          "id": "extractFields",
-          "options": {
-            "source": "Field",
-            "format": "regexp",
-            "regExp": "/(?=.*ticket=\"\\\\?\"?(?<Ticket>[^\"\\\\]+))(?=.*smelt.persona=\"\\\\?\"?(?<Col>[^\"\\\\]+))/",
-            "replace": false,
-            "keepTime": false
-          }
-        },
-        {
-          "id": "groupingToMatrix",
-          "options": {
-            "columnField": "Col",
-            "rowField": "Ticket",
-            "valueField": "Last *",
-            "emptyValue": "null"
+            "include": "table1"
           }
         }
       ]
     },
     {
       "type": "table",
-      "id": 19,
+      "id": 20,
+      "title": "Output tokens per ticket",
+      "description": "Tokens the models wrote for each ticket, every model together. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 40,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 17,
+          "withTransforms": false
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "minWidth": 70
+          },
+          "noValue": "",
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ticket"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "string"
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Everything about ${__data.fields.Ticket}",
+                    "url": "/d/smelt-ticket/smelt-ticket?var-ticket=${__data.fields.Ticket}${__data.fields.link:raw}"
+                  }
+                ]
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "link"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": true,
+                  "tooltip": true
+                }
+              },
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tokens"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "table2"
+          }
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": 21,
+      "title": "Model cost per ticket",
+      "description": "Only calls smelt has a price for. Local models have none, so a ticket worked by them alone is missing here. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 40,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 17,
+          "withTransforms": false
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "minWidth": 70
+          },
+          "noValue": "",
+          "unit": "currencyUSD",
+          "decimals": 2
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ticket"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "string"
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Everything about ${__data.fields.Ticket}",
+                    "url": "/d/smelt-ticket/smelt-ticket?var-ticket=${__data.fields.Ticket}${__data.fields.link:raw}"
+                  }
+                ]
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "link"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": true,
+                  "tooltip": true
+                }
+              },
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cost"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "table3"
+          }
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": 22,
       "title": "Average seat length by persona",
       "description": "From start to finish, waiting included. All seats, whether or not they carry a ticket. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
       "datasource": {
@@ -1575,192 +1890,7 @@
     },
     {
       "type": "table",
-      "id": 20,
-      "title": "Output tokens per ticket",
-      "description": "Tokens the models wrote for each ticket, every model together. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
-      "datasource": {
-        "type": "tempo",
-        "uid": "tempo"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 40,
-        "w": 8,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "tempo",
-            "uid": "tempo"
-          },
-          "queryType": "traceql",
-          "query": "{resource.service.name=\"smelt-agent\" && span.smelt.kind=\"inference\" && span.smelt.prop.ticket=~\"$ticket\"} | sum_over_time(span.gen_ai.usage.output_tokens) by (span.smelt.prop.ticket)",
-          "limit": 200,
-          "metricsQueryType": "instant"
-        }
-      ],
-      "options": {
-        "showHeader": false,
-        "cellHeight": "sm"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#338ced"
-          },
-          "custom": {
-            "align": "left"
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Last *"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "basic",
-                  "valueDisplayMode": "text"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "transformations": [
-        {
-          "id": "reduce",
-          "options": {
-            "reducers": [
-              "lastNotNull"
-            ],
-            "mode": "seriesToRows"
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Last *",
-                "desc": true
-              }
-            ]
-          }
-        },
-        {
-          "id": "limit",
-          "options": {
-            "limitField": 15
-          }
-        }
-      ]
-    },
-    {
-      "type": "table",
-      "id": 21,
-      "title": "Model cost per ticket",
-      "description": "Only calls smelt has a price for. Local models have none, so a ticket worked by them alone is missing here. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
-      "datasource": {
-        "type": "tempo",
-        "uid": "tempo"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 40,
-        "w": 8,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "tempo",
-            "uid": "tempo"
-          },
-          "queryType": "traceql",
-          "query": "{resource.service.name=\"smelt-agent\" && span.smelt.kind=\"inference\" && span.smelt.prop.ticket=~\"$ticket\" && span.smelt.cost_usd != nil} | sum_over_time(span.smelt.cost_usd) by (span.smelt.prop.ticket)",
-          "limit": 200,
-          "metricsQueryType": "instant"
-        }
-      ],
-      "options": {
-        "showHeader": false,
-        "cellHeight": "sm"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#338ced"
-          },
-          "custom": {
-            "align": "left"
-          },
-          "decimals": 2
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Last *"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "basic",
-                  "valueDisplayMode": "text"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "transformations": [
-        {
-          "id": "reduce",
-          "options": {
-            "reducers": [
-              "lastNotNull"
-            ],
-            "mode": "seriesToRows"
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Last *",
-                "desc": true
-              }
-            ]
-          }
-        },
-        {
-          "id": "limit",
-          "options": {
-            "limitField": 15
-          }
-        }
-      ]
-    },
-    {
-      "type": "table",
-      "id": 22,
+      "id": 23,
       "title": "Finished seats",
       "description": "The seats behind the numbers above. The span link opens the ticket's whole trace. Tempo's search can leave out seats of a very long trace.",
       "datasource": {
@@ -1803,14 +1933,31 @@
             "align": "auto"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ticket"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Everything about ${__value.raw}",
+                    "url": "/d/smelt-ticket/smelt-ticket?var-ticket=${__value.raw}&var-trace=${__data.fields.traceIdHidden}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       },
       "transformations": [
         {
           "id": "organize",
           "options": {
             "excludeByName": {
-              "traceIdHidden": true,
               "traceService": true,
               "traceName": true,
               "name": true,
@@ -1838,7 +1985,7 @@
     },
     {
       "type": "row",
-      "id": 23,
+      "id": 24,
       "title": "2 · How smelt itself is doing",
       "collapsed": false,
       "gridPos": {
@@ -1851,7 +1998,7 @@
     },
     {
       "type": "state-timeline",
-      "id": 24,
+      "id": 25,
       "title": "Alerts",
       "description": "When each smelt alert was firing. The (none) line is always there; with nothing under it, none fired.",
       "datasource": {
@@ -1930,7 +2077,7 @@
     },
     {
       "type": "timeseries",
-      "id": 25,
+      "id": 26,
       "title": "Failures",
       "description": "How many of each. Sandbox starts leave out the reasons the alert leaves out: cancelled, already running, volume pinned.",
       "datasource": {
@@ -2093,7 +2240,7 @@
     },
     {
       "type": "table",
-      "id": 26,
+      "id": 27,
       "title": "Tool errors",
       "description": "Errors per tool over the time range, worst 15. 'caller' is a call the agent got wrong; 'tool' is the tool itself failing.",
       "datasource": {
@@ -2186,7 +2333,7 @@
     },
     {
       "type": "timeseries",
-      "id": 27,
+      "id": 28,
       "title": "Turns waiting",
       "description": "Turns held before a model call: slot is the model's request limit, gate is a Claude usage limit, retry is waiting to try again.",
       "datasource": {
@@ -2298,7 +2445,7 @@
     },
     {
       "type": "timeseries",
-      "id": 28,
+      "id": 29,
       "title": "Longest stuck",
       "description": "Age of the oldest of each. They alert at 3.5, 4 and 6 hours.",
       "datasource": {
@@ -2430,7 +2577,7 @@
     },
     {
       "type": "timeseries",
-      "id": 29,
+      "id": 30,
       "title": "Page and API latency, p95",
       "description": "95% of requests were at least this fast.",
       "datasource": {
@@ -2565,7 +2712,7 @@
     },
     {
       "type": "timeseries",
-      "id": 30,
+      "id": 31,
       "title": "Model call time, median",
       "description": "Half of the calls to each model finished within this. Claude Code calls aren't in it: they send no chat span.",
       "datasource": {
@@ -2630,7 +2777,7 @@
     },
     {
       "type": "timeseries",
-      "id": 31,
+      "id": 32,
       "title": "Compaction and sandbox start, average",
       "description": "Average per hour. Sandbox start includes waiting for room on the cluster.",
       "datasource": {
@@ -2739,7 +2886,7 @@
     },
     {
       "type": "timeseries",
-      "id": 32,
+      "id": 33,
       "title": "Server memory",
       "description": "The smelt server pod; during a deploy, the larger of the old and new.",
       "datasource": {
@@ -2855,7 +3002,7 @@
     },
     {
       "type": "timeseries",
-      "id": 33,
+      "id": 34,
       "title": "Database connections",
       "description": "The server's Postgres pool.",
       "datasource": {
@@ -2962,7 +3109,7 @@
     },
     {
       "type": "timeseries",
-      "id": 34,
+      "id": 35,
       "title": "Database size",
       "description": "smelt's Postgres database.",
       "datasource": {
