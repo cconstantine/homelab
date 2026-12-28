@@ -22,7 +22,7 @@
   "graphTooltip": 1,
   "id": null,
   "links": [],
-  "refresh": "1m",
+  "refresh": "auto",
   "schemaVersion": 38,
   "tags": [
     "kubernetes",

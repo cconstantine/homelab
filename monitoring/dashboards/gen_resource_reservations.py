@@ -579,7 +579,7 @@ dash = {
     "title": "Resource reservations",
     "uid": "resource-reservations",
     "description": "What's holding the cluster's scheduling room: stuck pods, full nodes, then namespace -> workload -> pod. Requests/allocatable from kube-state-metrics, usage from cAdvisor.",
-    "editable": True, "graphTooltip": 1, "id": None, "links": [], "refresh": "1m", "schemaVersion": 38,
+    "editable": True, "graphTooltip": 1, "id": None, "links": [], "refresh": "auto", "schemaVersion": 38,
     "tags": ["kubernetes", "capacity"],
     "time": {"from": "now-7d", "to": "now"},
     "templating": {"list": [

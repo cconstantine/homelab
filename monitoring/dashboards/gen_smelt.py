@@ -80,9 +80,11 @@ PLAIN = thr(("text", None))
 BAD_AT_1 = thr(("green", None), ("red", 1))
 
 
-def colour(name, c, regex=False):
-    return {"matcher": {"id": "byRegexp" if regex else "byName", "options": name},
-            "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": c}}]}
+def colour(name, c, label=None):
+    props = [{"id": "color", "value": {"mode": "fixed", "fixedColor": c}}]
+    if label:
+        props.append({"id": "displayName", "value": label})
+    return {"matcher": {"id": "byName", "options": name}, "properties": props}
 
 
 def panel(kind, title, pos, targets, desc, options, defaults, overrides=(), ds=PROM, **extra):
@@ -110,7 +112,7 @@ def graph(title, targets, pos, desc, unit="none", decimals=None, bars=False, sta
                     "stacking": {"mode": "normal" if stack else "none", "group": "A"}}}
     if decimals is not None:
         d["decimals"] = decimals
-    show = len(targets) > 1 or "{{" in targets[0]["legendFormat"] if legend is None else legend
+    show = len(targets) > 1 or "{{" in targets[0].get("legendFormat", "") if legend is None else legend
     return panel("timeseries", title, pos, targets, desc,
                  {"legend": {"showLegend": show, "displayMode": "list", "placement": "bottom", "calcs": []},
                   "tooltip": {"mode": "multi", "sort": "desc"}}, d, overrides, **extra)
@@ -186,16 +188,23 @@ p.append(graph("Agent hours per merged PR",
                unit="suffix: h", decimals=1, overrides=[colour("hours of turns", BLUE)], **DAY))
 y += 8
 
-WORK = [colour("inference", BLUE), colour("command", ORANGE), colour("wait", AQUA), colour("tool", YELLOW), colour("compaction", MAGENTA)]
+WORK = [colour("inference", BLUE), colour("command", ORANGE), colour("tool", YELLOW), colour("compaction", MAGENTA)]
 p.append(graph("Where agents' time goes",
-               [prom(spans("inference|command|wait|tool|compaction", "latency_sum", "$__interval", "span_name", "smelt-agent") + " / 3600", "{{span_name}}", interval="1h")],
-               gp(0, y, 12, 9), "Hours of agent time by kind of work, all agents added together. A span counts when it ends, so one long wait shows as a spike. Parts can overlap: a command can run in the background while the model works. Starts 2026-12-27.",
+               [prom(spans("inference|command|tool|compaction", "latency_sum", "$__interval", "span_name", "smelt-agent") + " / 3600", "{{span_name}}", interval="1h")],
+               gp(0, y, 12, 9), "Hours of work by kind, all agents added together: inference is model calls, command includes waiting on CI. Time counts in the hour the work ended. Parts can overlap: a command can run in the background while the model works. Waiting is in the next panel. Starts 2026-12-27.",
                unit="suffix: h", decimals=1, bars=True, stack=True, overrides=WORK))
-p.append(bars("Command time by kind", kind_sum('span.smelt.kind="command"', "sum_over_time(span:duration)", "span.smelt.command_kind"),
-              gp(12, y, 6, 9), "Time commands ran, by the kind the agent gave: ci-wait is waiting on CI. Untagged means the agent gave none."))
-p.append(bars("Failed commands by kind", kind_sum('span.smelt.kind="command" && span.smelt.exit_code != 0', "count_over_time()", "span.smelt.command_kind"),
-              gp(18, y, 6, 9), "Commands that ended with a non-zero exit code. A failing test run is often the work itself (a test written first), so look for a change, not for zero.", unit="none", decimals=0))
+WAITS = [colour("wait.child", BLUE, "on a child"), colour("wait.parent", ORANGE, "on its parent"),
+         colour("wait.user", AQUA, "on you"), colour("wait.room", YELLOW, "for cluster room")]
+p.append(graph("What agents wait for",
+               [traceql(f'{{{AGENT} && span.smelt.kind=~"wait.*"}} | sum_over_time(span:duration) by (span.smelt.kind)', metricsQueryType="range", step="1h")],
+               gp(12, y, 12, 9), "Time seats sat idle until something woke them: a child's message or report, their parent's or your answer, or room on the cluster for a sandbox. Not extra work: while a seat waits on a child, the child's own work is in the panel to the left. Time counts in the hour the wait began, once it has ended. Waiting on CI is a command; waiting for a model slot is under Turns waiting." + SHORT,
+               unit="s", bars=True, stack=True, overrides=WAITS, legend=True, ds=TEMPO))
 y += 9
+p.append(bars("Command time by kind", kind_sum('span.smelt.kind="command"', "sum_over_time(span:duration)", "span.smelt.command_kind"),
+              gp(0, y, 12, 8), "Time commands ran, by the kind the agent gave: ci-wait is waiting on CI. Untagged means the agent gave none."))
+p.append(bars("Failed commands by kind", kind_sum('span.smelt.kind="command" && span.smelt.exit_code != 0', "count_over_time()", "span.smelt.command_kind"),
+              gp(12, y, 12, 8), "Commands that ended with a non-zero exit code. A failing test run is often the work itself (a test written first), so look for a change, not for zero.", unit="none", decimals=0))
+y += 8
 
 LINK = [{"title": "Show only ${__value.raw}", "url": "/d/smelt/smelt?${__url_time_range}&var-ticket=${__value.raw}"},
         {"title": "Open ${__value.raw} in Linear", "url": "https://linear.app/smelt-agent/issue/${__value.raw}", "targetBlank": True}]
@@ -289,7 +298,7 @@ p.append(graph("Database size", [prom('max(pg_database_size_bytes{datname="smelt
 dashboard = {
     "uid": "smelt", "title": "smelt", "tags": ["smelt"], "timezone": "browser", "schemaVersion": 39, "editable": True,
     "description": "How well smelt completes tickets, and how smelt itself is running. Generated by monitoring/dashboards/gen_smelt.py.",
-    "refresh": "5m", "time": {"from": "now-24h", "to": "now"}, "graphTooltip": 1,
+    "refresh": "auto", "time": {"from": "now-24h", "to": "now"}, "graphTooltip": 1,
     "templating": {"list": [
         {"type": "datasource", "name": "DS_PROMETHEUS", "label": "Datasource", "query": "prometheus", "current": {}, "hide": 2},
         {"type": "textbox", "name": "ticket", "label": "Ticket (regex)", "query": "SME-.*",

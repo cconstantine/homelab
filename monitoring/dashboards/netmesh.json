@@ -9,7 +9,7 @@
   "timezone": "browser",
   "schemaVersion": 38,
   "editable": true,
-  "refresh": "1m",
+  "refresh": "auto",
   "time": {
     "from": "now-24h",
     "to": "now"
