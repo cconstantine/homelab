@@ -49,7 +49,14 @@
         "iconColor": "#9c9c9c",
         "step": "5m",
         "titleFormat": "Deploy {{sha}}",
-        "expr": "count by (sha) (smelt_rules_info) unless count by (sha) (smelt_rules_info offset 5m)"
+        "expr": "count by (sha) (smelt_rules_info) unless count by (sha) (smelt_rules_info offset 5m)",
+        "filter": {
+          "exclude": true,
+          "ids": [
+            11,
+            12
+          ]
+        }
       }
     ]
   },

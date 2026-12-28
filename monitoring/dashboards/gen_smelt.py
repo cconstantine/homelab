@@ -180,7 +180,9 @@ dashboard = {
     ]},
     "annotations": {"list": [
         {"name": "Deploys", "enable": True, "datasource": PROM, "iconColor": "#9c9c9c", "step": "5m", "titleFormat": "Deploy {{sha}}",
-         "expr": "count by (sha) (smelt_rules_info) unless count by (sha) (smelt_rules_info offset 5m)"}]},
+         "expr": "count by (sha) (smelt_rules_info) unless count by (sha) (smelt_rules_info offset 5m)",
+         # Not on the 30-day panels: that many markers hide the lines.
+         "filter": {"exclude": True, "ids": [x["id"] for x in p if x.get("timeFrom") == "30d"]}}]},
     "links": [{"type": "link", "title": "Linear", "url": "https://linear.app/smelt-agent", "targetBlank": True, "icon": "external link"}],
     "panels": p,
 }
