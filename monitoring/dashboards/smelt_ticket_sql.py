@@ -8,6 +8,16 @@ span belongs to.
 Traps in Grafana 13.2.4's SQL engine: JSON_EXTRACT with a NULL path crashes the
 query (so attributes come out through JSON_TABLE), and a query may read at most
 100,000 cells, about 5,500 spans of a trace.
+
+And it is slow, so these queries are shaped for it (timed 2026-12-28 on a
+1,700-span trace, when Summary and the flame graph hit its 10 s limit):
+- It works a WITH table out again at every mention, and a subquery in a SELECT
+  list again for every row. So each query mentions sp, the costly part, as few
+  times as it can, and output that needs several passes over one table joins a
+  table of numbers (lv) instead of a UNION ALL of the same table.
+- A window aggregate without ORDER BY costs the square of its partition's rows
+  (a seat can have thousands), so seats are found with GROUP BY.
+One SQL expression cannot read another's result, so each query repeats BASE.
 """
 
 
@@ -25,8 +35,9 @@ ATTRS = ",\n    ".join(_attr(k, n) for k, n in [
     ("smelt.sandbox.docker_memory_request", "dmem"), ("smelt.sandbox.docker_cpu_request", "dcpu")])
 
 # sp: one row per span, times in ms.
-# seat: one row per seat. A seat's own span is sent only when it ends, so a
-#   parent id with no span of its own is a seat still running (persona unknown).
+# seat: one row per seat. Every span's parent is its seat (a seat's too, if it
+#   has one). A seat's own span is sent only when it ends, so a parent id with
+#   no span of its own is a seat still running (persona unknown).
 # named: seats numbered per persona in the order they started.
 # w: every span of work or waiting, with its seat's name.
 BASE = f"""WITH sp AS (
@@ -36,27 +47,39 @@ BASE = f"""WITH sp AS (
   FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(300) PATH '$.value')) j
   WHERE a.serviceName = 'smelt-agent'
   GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration
+), g AS (
+  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,
+    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,
+    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,
+    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,
+    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,
+    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS own_e, MAX(e) AS last_e
+  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1
 ), seat AS (
-  SELECT id, IF(persona = '', 'no persona', persona) AS persona, conv, model, mem, cpu, dmem, dcpu, s, e, 1 AS done FROM sp WHERE op = 'seat'
-  UNION ALL
-  SELECT pid, 'running seat', '', MAX(model), '', '', '', '', MIN(s), MAX(e), 0 FROM sp
-  WHERE pid <> '' AND pid NOT IN (SELECT id FROM sp WHERE op = 'seat') GROUP BY pid
+  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,
+    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, own_e, last_e) AS e, done
+  FROM g
 ), named AS (
   SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat
 ), w AS (
   SELECT sp.*, named.name AS seat, named.s AS seat_s FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'
+), lv AS (
+  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3
 )
 """
 
 NUM = "CAST({} AS DOUBLE)".format
 DAY = "CAST(FROM_UNIXTIME({} / 1000) AS DATETIME)".format
 
-SUMMARY = BASE + f"""SELECT
-  IF((SELECT MIN(done) FROM seat) = 1, 'Finished', 'Running') AS `Status`,
-  (SELECT {DAY("MIN(s)")} FROM seat) AS `Started`,
-  (SELECT MAX(e) - MIN(s) FROM seat) AS `Elapsed`,
-  (SELECT COUNT(*) FROM seat) AS `Seats`,
-  (SELECT COUNT(*) FROM seat WHERE persona = 'code-reviewer') AS `Reviews`,
+SUMMARY = BASE + f""", t AS (
+  SELECT MIN(done) AS done, MIN(s) AS s, MAX(e) AS e, COUNT(*) AS n, SUM(IF(persona = 'code-reviewer', 1, 0)) AS reviews FROM named
+)
+SELECT
+  IF(MIN(t.done) = 1, 'Finished', 'Running') AS `Status`,
+  {DAY("MIN(t.s)")} AS `Started`,
+  MIN(t.e) - MIN(t.s) AS `Elapsed`,
+  MIN(t.n) AS `Seats`,
+  MIN(t.reviews) AS `Reviews`,
   SUM(IF(op = 'inference', d, 0)) AS `Model time`,
   SUM(IF(op = 'command', d, 0)) AS `Command time`,
   SUM(IF(cmd = 'ci-wait', d, 0)) AS `CI wait`,
@@ -64,7 +87,7 @@ SUMMARY = BASE + f"""SELECT
   SUM(IF(op = 'inference', 1, 0)) AS `Model calls`,
   SUM({NUM("tout")}) AS `Output tokens`,
   NULLIF(SUM({NUM("cost")}), 0) AS `Cost`
-FROM w"""
+FROM t LEFT JOIN w ON TRUE"""
 
 # The flame chart. Two lanes a seat, since commands run while the model works.
 # A row is a change of state: each span's start, and 'idle' where a lane has
@@ -82,9 +105,8 @@ TIMELINE = BASE + """, lane AS (
     LEAD(s) OVER (PARTITION BY lane ORDER BY s) AS nxt
   FROM lane
 ), pts AS (
-  SELECT s AS t, lane, seat_s, state FROM run
-  UNION ALL
-  SELECT upto, lane, seat_s, 'idle' FROM run WHERE nxt IS NULL OR nxt > upto
+  SELECT IF(l = 0, s, upto) AS t, lane, seat_s, IF(l = 0, state, 'idle') AS state
+  FROM run JOIN lv ON l = 0 OR (l = 1 AND (nxt IS NULL OR nxt > upto))
 )
 SELECT CAST(t AS SIGNED) AS t, lane, state FROM pts ORDER BY seat_s, lane, t"""
 
@@ -99,10 +121,10 @@ FLAME = BASE + """, leaf AS (
 ), rnk AS (
   SELECT leaf.*, DENSE_RANK() OVER (ORDER BY seat_s, seat) AS r FROM leaf
 ), node AS (
-  SELECT 0 AS level, SUM(v) AS value, 0 AS self, 'all seats' AS label, 0 AS r, '' AS g, '' AS x FROM rnk
-  UNION ALL SELECT 1, SUM(v), 0, seat, r, '', '' FROM rnk GROUP BY seat, r
-  UNION ALL SELECT 2, SUM(v), 0, grp, r, grp, '' FROM rnk GROUP BY r, grp
-  UNION ALL SELECT 3, v, v, detail, r, grp, detail FROM rnk
+  SELECT l AS level, IF(l > 0, r, 0) AS r, IF(l > 1, grp, '') AS g, IF(l > 2, detail, '') AS x,
+    MAX(CASE l WHEN 0 THEN 'all seats' WHEN 1 THEN seat WHEN 2 THEN grp ELSE detail END) AS label,
+    SUM(v) AS value, IF(l = 3, SUM(v), 0) AS self
+  FROM rnk JOIN lv ON l < 4 GROUP BY 1, 2, 3, 4
 )
 SELECT level, value * 1000000 AS value, self * 1000000 AS self, label FROM node ORDER BY r, g, level, x"""
 
