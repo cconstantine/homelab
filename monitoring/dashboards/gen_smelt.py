@@ -47,8 +47,12 @@ y += 4
 p.append(row("1 · Completing tickets", y)); y += 1
 DAY = {"timeFrom": "30d", "maxDataPoints": 60}
 p.append(graph("PRs opened and merged per day",
-               [prom(spans(OPENED, window="1d", extra=OK), "opened", "A", interval="1d"), prom(spans(MERGED, window="1d", extra=OK), "merged", "B", interval="1d")],
-               gp(0, y, 12, 8), "Always the last 30 days. Each point is the 24 hours before it. Opened well above merged means work is piling up in review.",
+               # A 1d step puts the points at midnight in the browser's time
+               # zone. offset -1d makes each count the day that starts at its
+               # point, so today's is today so far: without it, each point was
+               # the day before, and today had none until midnight.
+               [prom(spans(OPENED, window="1d", extra=OK, offset="-1d"), "opened", "A", interval="1d"), prom(spans(MERGED, window="1d", extra=OK, offset="-1d"), "merged", "B", interval="1d")],
+               gp(0, y, 12, 8), "Always the last 30 days. Each point is one day, midnight to midnight in your time zone; today's is so far. Opened well above merged means work is piling up in review.",
                decimals=0, overrides=[colour("opened", ORANGE), colour("merged", BLUE)], **DAY))
 p.append(graph("Agent hours per merged PR",
                [prom(f'{spans("turn", "latency_sum", "7d")} / 3600 / ({spans(MERGED, window="7d", extra=OK)} > 0.5) and on() (count(traces_spanmetrics_calls_total{{service="smelt", span_name="turn"}} offset 7d) > 0)', "hours of turns", interval="1d")],

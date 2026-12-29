@@ -27,10 +27,11 @@ def gp(x, y, w, h):
     return {"x": x, "y": y, "w": w, "h": h}
 
 
-def spans(name, what="calls_total", window="$__range", by="", service="smelt", extra=""):
+def spans(name, what="calls_total", window="$__range", by="", service="smelt", extra="", offset=""):
     """increase() of a span metric; name is a regex."""
     group = f" by ({by})" if by else ""
-    return f'sum{group} (increase(traces_spanmetrics_{what}{{service="{service}", span_name=~"{name}"{extra}}}[{window}]))'
+    shift = f" offset {offset}" if offset else ""
+    return f'sum{group} (increase(traces_spanmetrics_{what}{{service="{service}", span_name=~"{name}"{extra}}}[{window}]{shift}))'
 
 
 # A merge or a PR counts only when its tool call succeeded.

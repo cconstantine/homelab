@@ -630,7 +630,7 @@
       "type": "timeseries",
       "id": 11,
       "title": "PRs opened and merged per day",
-      "description": "Always the last 30 days. Each point is the 24 hours before it. Opened well above merged means work is piling up in review.",
+      "description": "Always the last 30 days. Each point is one day, midnight to midnight in your time zone; today's is so far. Opened well above merged means work is piling up in review.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -648,7 +648,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "sum (increase(traces_spanmetrics_calls_total{service=\"smelt\", span_name=~\"tool mcp__Github__create_pull_request\", status_code!=\"STATUS_CODE_ERROR\"}[1d]))",
+          "expr": "sum (increase(traces_spanmetrics_calls_total{service=\"smelt\", span_name=~\"tool mcp__Github__create_pull_request\", status_code!=\"STATUS_CODE_ERROR\"}[1d] offset -1d))",
           "legendFormat": "opened",
           "range": true,
           "instant": false,
@@ -660,7 +660,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "sum (increase(traces_spanmetrics_calls_total{service=\"smelt\", span_name=~\"tool mcp__Github__merge_pull_request\", status_code!=\"STATUS_CODE_ERROR\"}[1d]))",
+          "expr": "sum (increase(traces_spanmetrics_calls_total{service=\"smelt\", span_name=~\"tool mcp__Github__merge_pull_request\", status_code!=\"STATUS_CODE_ERROR\"}[1d] offset -1d))",
           "legendFormat": "merged",
           "range": true,
           "instant": false,
