@@ -177,6 +177,38 @@ def hardware(server, x0, y):
 
 
 # --- llama.cpp ---------------------------------------------------------------
+def disk_cache(s, y):
+    """--cache-disk. llama.cpp exports these as 0 without it."""
+    def m(name):
+        return f"llamacpp:prompt_cache_disk_{name}"
+
+    def ranged(name, window="[$__range]"):
+        return f"sum(increase({m(name)}{{{s}}}{window}))"
+
+    waits = "Other requests wait meanwhile."
+    return [
+        stat("Disk cache: size", [("size", f"max({m('bytes')}{{{s}}})")], 0, y, unit="bytes", decimals=1,
+             desc="Prompts dropped from the RAM cache and kept on disk. 0 when the server runs without --cache-disk."),
+        stat("Disk cache: prompts held", [("prompts", f"max({m('files')}{{{s}}})")], 4, y, decimals=0),
+        stat("Disk cache: loaded (time range)", [("prompts", ranged("loads_total"))], 8, y, decimals=0, instant=True,
+             desc="Prompts read back instead of being processed again: what the disk cache is for. Near 0 while saves grow means it isn't paying off."),
+        stat("Disk cache: saved (time range)", [("prompts", ranged("saves_total"))], 12, y, decimals=0, instant=True,
+             desc="Prompts written when the RAM cache dropped them."),
+        stat("Disk cache: average load", [("time", ratio(ranged("load_seconds_total"), ranged("loads_total")))], 16, y, unit="s", decimals=1, instant=True,
+             desc="Time to read one prompt from disk, over the time range. " + waits),
+        stat("Disk cache: average save", [("time", ratio(ranged("save_seconds_total"), ranged("saves_total")))], 20, y, unit="s", decimals=1, instant=True,
+             desc="Time to write one prompt to disk, over the time range. " + waits),
+        graph("Disk cache activity (prompts per 5 min)", [
+            ("loaded", ranged("loads_total", TOTAL)), ("saved", ranged("saves_total", TOTAL)),
+            ("removed to stay under the size limit", ranged("evictions_total", TOTAL)),
+            ("not saved: {{reason}}", f"sum by (reason) (increase({m('skips_total')}{{{s}}}{TOTAL}))")], 0, y + 4,
+              desc="Not saved: min_tokens is a prompt too short to be worth it, quota one larger than the whole limit, lora one with other adapters."),
+        graph("Time blocked by the disk cache (share of wall time)", [
+            ("loading", r(m("load_seconds_total"), s, TOTAL)), ("saving", r(m("save_seconds_total"), s, TOTAL))], 12, y + 4,
+              unit="percentunit", stack=True, desc="Averaged over 5 minutes. " + waits),
+    ]
+
+
 def llama(y):
     s = 'name="$llama"'
     gen, gen_s = r("llamacpp:tokens_predicted_total", s), r("llamacpp:tokens_predicted_seconds_total", s)
@@ -208,7 +240,7 @@ def llama(y):
         graph("Time spent (share of wall time)", [("reading prompts", read_s), ("generating", gen_s)], 12, y + 21, unit="percentunit", stack=True,
               desc="Summed over requests, so it can pass 100% with several at once."),
     ]
-    return out + hardware(s, 0, y + 29)
+    return out + disk_cache(s, y + 29) + hardware(s, 0, y + 41)
 
 
 # --- Strata ------------------------------------------------------------------
@@ -277,7 +309,7 @@ dashboard = {
     "time": {"from": "now-3h", "to": "now"}, "timepicker": {}, "timezone": "", "weekStart": "",
     "title": "LLM servers",
     "uid": "llamacpp-ryzen",  # kept: bookmarks use it
-    "panels": overview(0) + llama(21) + strata(58),
+    "panels": overview(0) + llama(21) + strata(70),
 }
 
 if __name__ == "__main__":

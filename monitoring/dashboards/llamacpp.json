@@ -1537,8 +1537,590 @@
       ]
     },
     {
-      "type": "timeseries",
+      "type": "stat",
       "id": 21,
+      "title": "Disk cache: size",
+      "description": "Prompts dropped from the RAM cache and kept on disk. 0 when the server runs without --cache-disk.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 50
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 1,
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "max(llamacpp:prompt_cache_disk_bytes{name=\"$llama\"})",
+          "legendFormat": "size",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "id": 22,
+      "title": "Disk cache: prompts held",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 50
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "max(llamacpp:prompt_cache_disk_files{name=\"$llama\"})",
+          "legendFormat": "prompts",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "id": 23,
+      "title": "Disk cache: loaded (time range)",
+      "description": "Prompts read back instead of being processed again: what the disk cache is for. Near 0 while saves grow means it isn't paying off.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 50
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(increase(llamacpp:prompt_cache_disk_loads_total{name=\"$llama\"}[$__range]))",
+          "legendFormat": "prompts",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "id": 24,
+      "title": "Disk cache: saved (time range)",
+      "description": "Prompts written when the RAM cache dropped them.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 50
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(increase(llamacpp:prompt_cache_disk_saves_total{name=\"$llama\"}[$__range]))",
+          "legendFormat": "prompts",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "id": 25,
+      "title": "Disk cache: average load",
+      "description": "Time to read one prompt from disk, over the time range. Other requests wait meanwhile.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 50
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(increase(llamacpp:prompt_cache_disk_load_seconds_total{name=\"$llama\"}[$__range])) / (sum(increase(llamacpp:prompt_cache_disk_loads_total{name=\"$llama\"}[$__range])) > 0)",
+          "legendFormat": "time",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "id": 26,
+      "title": "Disk cache: average save",
+      "description": "Time to write one prompt to disk, over the time range. Other requests wait meanwhile.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 50
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(increase(llamacpp:prompt_cache_disk_save_seconds_total{name=\"$llama\"}[$__range])) / (sum(increase(llamacpp:prompt_cache_disk_saves_total{name=\"$llama\"}[$__range])) > 0)",
+          "legendFormat": "time",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "id": 27,
+      "title": "Disk cache activity (prompts per 5 min)",
+      "description": "Not saved: min_tokens is a prompt too short to be worth it, quota one larger than the whole limit, lora one with other adapters.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 54
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 1,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(increase(llamacpp:prompt_cache_disk_loads_total{name=\"$llama\"}[5m]))",
+          "legendFormat": "loaded",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(increase(llamacpp:prompt_cache_disk_saves_total{name=\"$llama\"}[5m]))",
+          "legendFormat": "saved",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(increase(llamacpp:prompt_cache_disk_evictions_total{name=\"$llama\"}[5m]))",
+          "legendFormat": "removed to stay under the size limit",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum by (reason) (increase(llamacpp:prompt_cache_disk_skips_total{name=\"$llama\"}[5m]))",
+          "legendFormat": "not saved: {{reason}}",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "id": 28,
+      "title": "Time blocked by the disk cache (share of wall time)",
+      "description": "Averaged over 5 minutes. Other requests wait meanwhile.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 54
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(rate(llamacpp:prompt_cache_disk_load_seconds_total{name=\"$llama\"}[5m]))",
+          "legendFormat": "loading",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(rate(llamacpp:prompt_cache_disk_save_seconds_total{name=\"$llama\"}[5m]))",
+          "legendFormat": "saving",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "id": 29,
       "title": "GPU busy & VRAM (whole node)",
       "description": "Every GPU in the server's node, including an integrated one.",
       "datasource": {
@@ -1549,7 +2131,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 50
+        "y": 62
       },
       "options": {
         "legend": {
@@ -1649,7 +2231,7 @@
     },
     {
       "type": "timeseries",
-      "id": 22,
+      "id": 30,
       "title": "CPU & RAM (whole node)",
       "description": "",
       "datasource": {
@@ -1660,7 +2242,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 50
+        "y": 62
       },
       "options": {
         "legend": {
@@ -1738,14 +2320,14 @@
     },
     {
       "type": "row",
-      "id": 23,
+      "id": 31,
       "title": "Strata: $strata",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 58
+        "y": 70
       },
       "panels": [],
       "repeat": "strata",
@@ -1753,7 +2335,7 @@
     },
     {
       "type": "stat",
-      "id": 24,
+      "id": 32,
       "title": "Model",
       "description": "Red if the server is down.",
       "datasource": {
@@ -1764,7 +2346,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 59
+        "y": 71
       },
       "options": {
         "colorMode": "value",
@@ -1820,7 +2402,7 @@
     },
     {
       "type": "stat",
-      "id": 25,
+      "id": 33,
       "title": "Engine state",
       "description": "",
       "datasource": {
@@ -1831,7 +2413,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 59
+        "y": 71
       },
       "options": {
         "colorMode": "value",
@@ -1883,7 +2465,7 @@
     },
     {
       "type": "stat",
-      "id": 26,
+      "id": 34,
       "title": "Generation (live)",
       "description": "",
       "datasource": {
@@ -1894,7 +2476,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 59
+        "y": 71
       },
       "options": {
         "colorMode": "value",
@@ -1947,7 +2529,7 @@
     },
     {
       "type": "stat",
-      "id": 27,
+      "id": 35,
       "title": "Expert cache hits (last request)",
       "description": "Share of routed experts found in VRAM. Below about 85% the CPU misses dominate decode.",
       "datasource": {
@@ -1958,7 +2540,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 59
+        "y": 71
       },
       "options": {
         "colorMode": "value",
@@ -2019,7 +2601,7 @@
     },
     {
       "type": "stat",
-      "id": 28,
+      "id": 36,
       "title": "Context used",
       "description": "",
       "datasource": {
@@ -2030,7 +2612,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 59
+        "y": 71
       },
       "options": {
         "colorMode": "value",
@@ -2091,7 +2673,7 @@
     },
     {
       "type": "stat",
-      "id": 29,
+      "id": 37,
       "title": "Tokens generated (time range)",
       "description": "",
       "datasource": {
@@ -2102,7 +2684,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 59
+        "y": 71
       },
       "options": {
         "colorMode": "value",
@@ -2155,7 +2737,7 @@
     },
     {
       "type": "timeseries",
-      "id": 30,
+      "id": 38,
       "title": "Generation speed (tok/s)",
       "description": "Total: All requests together, averaged over 5 minutes, idle time included. Tokens are counted when a request finishes.",
       "datasource": {
@@ -2166,7 +2748,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 63
+        "y": 75
       },
       "options": {
         "legend": {
@@ -2243,7 +2825,7 @@
     },
     {
       "type": "timeseries",
-      "id": 31,
+      "id": 39,
       "title": "Prompt reading speed (tok/s)",
       "description": "Total: All requests together, averaged over 5 minutes, idle time included. Tokens are counted when a request finishes. Neither line counts tokens reused from the prompt cache.",
       "datasource": {
@@ -2254,7 +2836,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 63
+        "y": 75
       },
       "options": {
         "legend": {
@@ -2331,7 +2913,7 @@
     },
     {
       "type": "timeseries",
-      "id": 32,
+      "id": 40,
       "title": "Cache hit rates",
       "description": "",
       "datasource": {
@@ -2342,7 +2924,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 71
+        "y": 83
       },
       "options": {
         "legend": {
@@ -2420,7 +3002,7 @@
     },
     {
       "type": "timeseries",
-      "id": 33,
+      "id": 41,
       "title": "Drafted tokens kept",
       "description": "",
       "datasource": {
@@ -2431,7 +3013,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 71
+        "y": 83
       },
       "options": {
         "legend": {
@@ -2498,7 +3080,7 @@
     },
     {
       "type": "timeseries",
-      "id": 34,
+      "id": 42,
       "title": "Time to first token",
       "description": "",
       "datasource": {
@@ -2509,7 +3091,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 79
+        "y": 91
       },
       "options": {
         "legend": {
@@ -2597,7 +3179,7 @@
     },
     {
       "type": "timeseries",
-      "id": 35,
+      "id": 43,
       "title": "Request latency (end to end)",
       "description": "",
       "datasource": {
@@ -2608,7 +3190,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 79
+        "y": 91
       },
       "options": {
         "legend": {
@@ -2696,7 +3278,7 @@
     },
     {
       "type": "timeseries",
-      "id": 36,
+      "id": 44,
       "title": "Requests",
       "description": "",
       "datasource": {
@@ -2707,7 +3289,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 87
+        "y": 99
       },
       "options": {
         "legend": {
@@ -2784,7 +3366,7 @@
     },
     {
       "type": "timeseries",
-      "id": 37,
+      "id": 45,
       "title": "Time spent (share of wall time)",
       "description": "",
       "datasource": {
@@ -2795,7 +3377,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 87
+        "y": 99
       },
       "options": {
         "legend": {
@@ -2873,7 +3455,7 @@
     },
     {
       "type": "timeseries",
-      "id": 38,
+      "id": 46,
       "title": "GPU busy & VRAM (whole node)",
       "description": "Every GPU in the server's node, including an integrated one.",
       "datasource": {
@@ -2884,7 +3466,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 95
+        "y": 107
       },
       "options": {
         "legend": {
@@ -2984,7 +3566,7 @@
     },
     {
       "type": "timeseries",
-      "id": 39,
+      "id": 47,
       "title": "CPU & RAM (whole node)",
       "description": "",
       "datasource": {
@@ -2995,7 +3577,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 95
+        "y": 107
       },
       "options": {
         "legend": {
