@@ -106,8 +106,13 @@ resource "kubernetes_deployment" "grafana" {
               cpu    = "100m"
               memory = "1728Mi"
             }
+            # Raised from 3Gi on 2026-12-28: it idles near 2.5 GiB, and a
+            # heavy dashboard on top (Node Exporter Full, the smelt ticket's
+            # SQL) got it OOMKilled three times that day. xavier-vm has room,
+            # but its Jetson host's RAM is nearly all the VM's and already
+            # swapping: watch the host's swap before going bigger.
             limits = {
-              memory = "3Gi"
+              memory = "6Gi"
             }
           }
           image = "grafana/grafana:13.2.4"
@@ -131,6 +136,14 @@ resource "kubernetes_deployment" "grafana" {
           env {
             name  = "GF_AUTH_ANONYMOUS_ENABLED"
             value = "true"
+          }
+          # Go's GC otherwise lets the heap reach twice the live set before it
+          # collects, past the limit. This makes it work harder near the limit
+          # (about 90% of it) instead of being OOMKilled; far below, it
+          # collects lazily, which keeps it fast.
+          env {
+            name  = "GOMEMLIMIT"
+            value = "5400MiB"
           }
         }
         volume {
