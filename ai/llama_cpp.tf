@@ -124,18 +124,26 @@ locals {
       # most of the speed above when ryzen is busy and leaves 20 for others.
       #
       # Memory: about 5Gi without the prompt cache, plus --cache-ram once it
-      # fills, plus room for images and context checkpoints.
-      requests = { cpu = "12", memory = "42Gi" }
+      # fills, plus room for images and context checkpoints: it peaked at
+      # 40.6Gi with a 32GiB cache. The rest of ryzen used 10Gi typically and
+      # 18Gi at p99.9 (4 days to 2026-12-29), not counting smelt sandboxes,
+      # which amd-device-plugin/main.tf steers to other nodes.
+      requests = { cpu = "12", memory = "74Gi" }
       ctx_size = 1048576
       args = [
         "--n-gpu-layers", "99",
         "--kv-unified",
         "--kv-unified-per-slot", "524288",
         # Conversations that lose their slot wait in RAM rather than being
-        # read again. The default 8GiB holds few long ones; 32GiB keeps an
-        # idle one for about two hours (16GiB on 2026-12-25 until SME-1414's
-        # smaller sandboxes made room again).
-        "--cache-ram", "32768",
+        # read again. The default 8GiB holds few long ones; 32GiB kept an
+        # idle one for about two hours.
+        "--cache-ram", "65536",
+        # Those that RAM drops go to ryzen's NVMe, up to 100GiB (about 27, at
+        # 3.7GiB each), and survive a restart. Experimental in llama.cpp;
+        # other requests wait while one is written or read. To see whether it
+        # pays off: the llamacpp:prompt_cache_disk_* metrics.
+        "--cache-disk", "/prompt-cache",
+        "--cache-disk-max-size", "102400",
         # Not a bigger --ubatch-size: 1024 to 4096 read prompts within 3% of
         # the default 512, for up to 3.8GB more VRAM.
         #
@@ -326,6 +334,10 @@ resource "kubernetes_deployment_v1" "llama_cpp_ryzen" {
         }
       }
       spec {
+        # On shutdown the RAM prompt cache is written to disk (--cache-disk),
+        # which can be 64GiB. Killed before that, it's lost.
+        termination_grace_period_seconds = 300
+
         node_selector = {
           "amd.com/gpu.type"       = "r9700"
           "kubernetes.io/hostname" = "ryzen"
@@ -361,6 +373,8 @@ resource "kubernetes_deployment_v1" "llama_cpp_ryzen" {
           # multiple parallel range requests routes around that.
           command = ["sh", "-c", <<-EOT
             set -e
+            # The cache files hold the prompts, and are created world-readable.
+            chmod 700 /prompt-cache
             apk add --no-cache aria2 >/dev/null
             for f in ${join(" ", local.llama_cpp_m.files)}; do
               test -f /models/$f && continue
@@ -385,6 +399,10 @@ resource "kubernetes_deployment_v1" "llama_cpp_ryzen" {
           volume_mount {
             name       = "llama-cpp-models"
             mount_path = "/models"
+          }
+          volume_mount {
+            name       = "prompt-cache"
+            mount_path = "/prompt-cache"
           }
         }
 
@@ -429,6 +447,18 @@ resource "kubernetes_deployment_v1" "llama_cpp_ryzen" {
           volume_mount {
             name       = "llama-cpp-models"
             mount_path = "/models"
+          }
+          volume_mount {
+            name       = "prompt-cache"
+            mount_path = "/prompt-cache"
+          }
+        }
+
+        volume {
+          name = "prompt-cache"
+          host_path {
+            path = "/var/lib/rancher/llama-cpp/prompt-cache"
+            type = "DirectoryOrCreate"
           }
         }
 

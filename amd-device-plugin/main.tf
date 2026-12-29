@@ -15,15 +15,18 @@ variable "ryzen_server" {
   type        = string
 }
 
-# Only while Strata runs on ryzen: it needs the whole R9700 and, at 256K context,
+# Strata: it needs the whole R9700 and, at 256K context,
 # ~70GB of its 93GB RAM. A smelt sandbox (8Gi limit, no request) landing
 # here could push it into the reclaim stalls that abort the engine, so only
 # pods that tolerate dedicated=strata are scheduled here. Running pods
 # aren't evicted (NoSchedule); k3s's svclb pods don't tolerate it, so if
 # ryzen's svclb-traefik is ever recreated, 192.168.8.217 stops answering on
 # 80/443 (the other nodes still do).
+#
+# llama-cpp: Glimmer's prompt cache takes most of the RAM (ai/llama_cpp.tf),
+# and one sandbox has used 22GiB here while requesting 1.25Gi. PreferNoSchedule
+# sends new pods to other nodes while those have room, without shutting any out.
 resource "kubernetes_node_taint" "ryzen" {
-  count = var.ryzen_server == "strata" ? 1 : 0
   metadata {
     name = "ryzen"
   }
@@ -33,8 +36,8 @@ resource "kubernetes_node_taint" "ryzen" {
   field_manager = "terraform-ryzen-taint"
   taint {
     key    = "dedicated"
-    value  = "strata"
-    effect = "NoSchedule"
+    value  = var.ryzen_server
+    effect = var.ryzen_server == "strata" ? "NoSchedule" : "PreferNoSchedule"
   }
 }
 
