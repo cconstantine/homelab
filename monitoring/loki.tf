@@ -126,13 +126,21 @@ resource "kubernetes_deployment" "loki" {
           }
 
           resources {
+            # In the 14 days to 2026-12-29 it used about 1Gi typically, 1.5Gi
+            # at p99 and 1.7Gi at most.
             requests = {
               cpu    = "1"
-              memory = "512Mi"
-            }
-            limits = {
               memory = "2Gi"
             }
+            limits = {
+              memory = "3Gi"
+            }
+          }
+          # About 90% of the limit, so Go collects harder near it instead of
+          # being OOMKilled (see grafana.tf).
+          env {
+            name  = "GOMEMLIMIT"
+            value = "2700MiB"
           }
 
           volume_mount {
