@@ -27,7 +27,7 @@ def _attr(key, name):
 
 ATTRS = ",\n    ".join(_attr(k, n) for k, n in [
     ("smelt.kind", "kind"), ("smelt.persona", "persona"), ("smelt.conversation_id", "conv"), ("smelt.model", "model"),
-    ("smelt.command_kind", "cmd"), ("smelt.exit_code", "code"), ("gen_ai.tool.name", "tool"),
+    ("smelt.command_kind", "cmd"), ("smelt.command", "txt"), ("smelt.exit_code", "code"), ("gen_ai.tool.name", "tool"),
     ("gen_ai.usage.input_tokens", "tin"), ("gen_ai.usage.cache_read_input_tokens", "tcache"),
     ("gen_ai.usage.cache_creation_input_tokens", "tnew"),
     ("gen_ai.usage.output_tokens", "tout"), ("smelt.cost_usd", "cost"),
@@ -44,7 +44,7 @@ BASE = f"""WITH sp AS (
   SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,
     a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,
     {ATTRS}
-  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(300) PATH '$.value')) j
+  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j
   WHERE a.serviceName = 'smelt-agent'
   GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration
 ), g AS (
@@ -64,9 +64,13 @@ BASE = f"""WITH sp AS (
 ), w AS (
   SELECT sp.*, named.name AS seat, named.s AS seat_s FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'
 ), lv AS (
-  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3
+  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
 )
 """
+
+# A command's text on one line. smelt sends it from 2026-12-31 (SME-1509), with
+# the secrets it recognises taken out; older spans have none.
+LINE = "REPLACE(txt, '\n', ' ')"
 
 NUM = "CAST({} AS DOUBLE)".format
 DAY = "CAST(FROM_UNIXTIME({} / 1000) AS DATETIME)".format
@@ -82,7 +86,7 @@ SELECT
   MIN(t.reviews) AS `Reviews`,
   SUM(IF(op = 'inference', d, 0)) AS `Model time`,
   SUM(IF(op = 'command', d, 0)) AS `Command time`,
-  SUM(IF(cmd = 'ci-wait', d, 0)) AS `CI wait`,
+  SUM(IF(cmd LIKE 'ci-wait%' OR cmd LIKE 'ci_wait%' OR txt LIKE '%scripts/ci-wait %', d, 0)) AS `CI wait`,
   SUM(IF(op = 'command' AND code NOT IN ('', '0'), 1, 0)) AS `Failed commands`,
   SUM(IF(op = 'inference', 1, 0)) AS `Model calls`,
   SUM({NUM("tout")}) AS `Output tokens`,
@@ -95,7 +99,7 @@ FROM t LEFT JOIN w ON TRUE"""
 TIMELINE = BASE + """, lane AS (
   SELECT CONCAT(seat, IF(op = 'command', ' · commands', '')) AS lane, seat_s, s, e,
     CASE WHEN op = 'inference' THEN 'model'
-      WHEN op = 'command' THEN IF(cmd IN ('test', 'ci-wait', 'build'), cmd, 'other command')
+      WHEN op = 'command' THEN cmd
       WHEN op = 'wait' THEN CASE kind WHEN 'wait.child' THEN 'waiting on a child' WHEN 'wait.parent' THEN 'waiting on its parent'
         WHEN 'wait.user' THEN 'waiting on you' ELSE 'waiting for room' END
       ELSE op END AS state
@@ -110,23 +114,24 @@ TIMELINE = BASE + """, lane AS (
 )
 SELECT CAST(t AS SIGNED) AS t, lane, state FROM pts ORDER BY seat_s, lane, t"""
 
-# The flame graph: seat > kind > detail, as nested sets (depth first, by path).
-FLAME = BASE + """, leaf AS (
+# The flame graph: seat > kind > detail (> a command's text), as nested sets (depth first, by path).
+FLAME = BASE + f""", leaf AS (
   SELECT seat, seat_s,
     CASE WHEN op = 'inference' THEN 'model calls' WHEN op = 'command' THEN 'commands' WHEN op = 'tool' THEN 'tools'
       WHEN op = 'wait' THEN 'waiting' ELSE op END AS grp,
     CASE WHEN op = 'inference' THEN model WHEN op = 'command' THEN cmd WHEN op = 'tool' THEN tool
-      WHEN op = 'wait' THEN REPLACE(kind, 'wait.', 'on ') ELSE 'compaction' END AS detail, SUM(d) AS v
-  FROM w GROUP BY 1, 2, 3, 4
+      WHEN op = 'wait' THEN REPLACE(kind, 'wait.', 'on ') ELSE 'compaction' END AS detail,
+    IF(op = 'command', SUBSTRING({LINE}, 1, 200), '') AS line, SUM(d) AS v
+  FROM w GROUP BY 1, 2, 3, 4, 5
 ), rnk AS (
   SELECT leaf.*, DENSE_RANK() OVER (ORDER BY seat_s, seat) AS r FROM leaf
 ), node AS (
-  SELECT l AS level, IF(l > 0, r, 0) AS r, IF(l > 1, grp, '') AS g, IF(l > 2, detail, '') AS x,
-    MAX(CASE l WHEN 0 THEN 'all seats' WHEN 1 THEN seat WHEN 2 THEN grp ELSE detail END) AS label,
-    SUM(v) AS value, IF(l = 3, SUM(v), 0) AS self
-  FROM rnk JOIN lv ON l < 4 GROUP BY 1, 2, 3, 4
+  SELECT l AS level, IF(l > 0, r, 0) AS r, IF(l > 1, grp, '') AS g, IF(l > 2, detail, '') AS x, IF(l > 3, line, '') AS c,
+    MAX(CASE l WHEN 0 THEN 'all seats' WHEN 1 THEN seat WHEN 2 THEN grp WHEN 3 THEN detail ELSE line END) AS label,
+    SUM(v) AS value, SUM(IF(l = IF(line = '', 3, 4), v, 0)) AS self
+  FROM rnk JOIN lv ON l < 4 OR line <> '' GROUP BY 1, 2, 3, 4, 5
 )
-SELECT level, value * 1000000 AS value, self * 1000000 AS self, label FROM node ORDER BY r, g, level, x"""
+SELECT level, value * 1000000 AS value, self * 1000000 AS self, label FROM node ORDER BY r, g, x, level, c"""
 
 SEATS = BASE + f"""SELECT n.name AS `Seat`, IF(n.done = 1, 'finished', 'running') AS `Status`, {DAY("n.s")} AS `Started`,
   n.e - n.s AS `Length`,
@@ -139,7 +144,7 @@ SEATS = BASE + f"""SELECT n.name AS `Seat`, IF(n.done = 1, 'finished', 'running'
 FROM named n LEFT JOIN w ON w.pid = n.id
 GROUP BY n.name, n.done, n.s, n.e, n.model, n.mem, n.cpu, n.dmem, n.dcpu, n.conv ORDER BY n.s"""
 
-COMMANDS = BASE + f"""SELECT {DAY("s")} AS `Started`, seat AS `Seat`, cmd AS `Kind`, d AS `Length`, code AS `Exit code`
+COMMANDS = BASE + f"""SELECT {DAY("s")} AS `Started`, seat AS `Seat`, cmd AS `Kind`, {LINE} AS `Command`, d AS `Length`, code AS `Exit code`
 FROM w WHERE op = 'command' ORDER BY s DESC"""
 
 COMMAND_KINDS = BASE + """SELECT cmd AS `Kind`, SUM(d) AS `Total`, COUNT(*) AS `Runs`,
@@ -155,7 +160,7 @@ MODELS = BASE + f"""SELECT model AS `Model`, COUNT(*) AS `Calls`, SUM(d) AS `Tot
 FROM w WHERE op = 'inference' GROUP BY model ORDER BY 3 DESC"""
 
 LONGEST = BASE + f"""SELECT {DAY("s")} AS `Started`, seat AS `Seat`,
-  CASE WHEN op = 'inference' THEN CONCAT('model call, ', tout, ' tokens out') WHEN op = 'command' THEN CONCAT('command: ', cmd)
+  CASE WHEN op = 'inference' THEN CONCAT('model call, ', tout, ' tokens out') WHEN op = 'command' THEN CONCAT(cmd, IF(txt = '', ' command', CONCAT(': ', {LINE})))
     WHEN op = 'tool' THEN CONCAT('tool: ', tool) WHEN op = 'wait' THEN REPLACE(kind, 'wait.', 'waiting on ') ELSE op END AS `Step`,
   d AS `Length`, IF(st = 2, CONCAT('error: ', msg), '') AS `Error`
 FROM w ORDER BY d DESC LIMIT 25"""

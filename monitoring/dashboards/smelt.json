@@ -1094,7 +1094,7 @@
       "type": "table",
       "id": 15,
       "title": "Command time by kind",
-      "description": "Time commands ran, by the kind the agent gave: ci-wait is waiting on CI. Untagged means the agent gave none. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
+      "description": "Time commands ran, by the kind the agent gave. Untagged means it gave none. Agents tag waiting on CI as ci-wait or wait: what each slow command ran is below. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"
@@ -1278,6 +1278,181 @@
     {
       "type": "table",
       "id": 17,
+      "title": "Commands over 5 minutes",
+      "description": "What the slow commands ran, longest first. smelt takes out the secrets it recognises. Hover a command to open it in full. Only commands from 2026-12-31 on have their text. The span link opens the whole trace.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"smelt-agent\" && span.smelt.kind=\"command\" && span.smelt.command != nil && span:duration > 5m} | select(span.smelt.prop.ticket, span.smelt.command_kind, span.smelt.command, span.smelt.exit_code)",
+          "limit": 200,
+          "tableType": "spans",
+          "spss": 100
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Duration",
+            "desc": true
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Command"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 500
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Start time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 175
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Kind"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duration"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Exit code"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Span ID"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ticket"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Everything about ${__value.raw}",
+                    "url": "/d/smelt-ticket/smelt-ticket?var-ticket=${__value.raw}&var-trace=${__data.fields.traceIdHidden}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "traceService": true,
+              "traceName": true,
+              "name": true,
+              "service.name": true,
+              "smelt.kind": true
+            },
+            "indexByName": {
+              "Start time": 0,
+              "smelt.prop.ticket": 1,
+              "smelt.command_kind": 2,
+              "smelt.command": 3,
+              "Duration": 4,
+              "smelt.exit_code": 5,
+              "Span ID": 6
+            },
+            "renameByName": {
+              "smelt.prop.ticket": "Ticket",
+              "smelt.command_kind": "Kind",
+              "smelt.command": "Command",
+              "smelt.exit_code": "Exit code"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": 18,
       "title": "Time per ticket, by kind of work",
       "description": "Click a ticket for everything about it. Agent time on each ticket, all its seats added together. Seats' lives is each finished seat from start to end, so it contains the others; Wait: child is a seat idle until a child reports. Only tickets whose Driver was started with the ticket property (from 2026-12-27) appear. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
       "datasource": {
@@ -1286,7 +1461,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 40,
         "w": 14,
         "h": 9
       },
@@ -1461,7 +1636,7 @@
     },
     {
       "type": "table",
-      "id": 19,
+      "id": 20,
       "title": "Finished seats per ticket, by persona",
       "description": "How many seats of each persona a ticket used. More than one reviewer means extra review rounds; more than one driver means the Driver was replaced. A finished driver usually means the ticket is Done. All counts seats of any persona, or none. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
       "datasource": {
@@ -1470,7 +1645,7 @@
       },
       "gridPos": {
         "x": 14,
-        "y": 31,
+        "y": 40,
         "w": 10,
         "h": 9
       },
@@ -1481,7 +1656,7 @@
             "type": "datasource",
             "uid": "-- Dashboard --"
           },
-          "panelId": 17,
+          "panelId": 18,
           "withTransforms": false
         }
       ],
@@ -1558,7 +1733,7 @@
     },
     {
       "type": "table",
-      "id": 20,
+      "id": 21,
       "title": "Output tokens per ticket",
       "description": "Tokens the models wrote for each ticket, every model together. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
       "datasource": {
@@ -1567,7 +1742,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 40,
+        "y": 49,
         "w": 8,
         "h": 8
       },
@@ -1578,7 +1753,7 @@
             "type": "datasource",
             "uid": "-- Dashboard --"
           },
-          "panelId": 17,
+          "panelId": 18,
           "withTransforms": false
         }
       ],
@@ -1681,7 +1856,7 @@
     },
     {
       "type": "table",
-      "id": 21,
+      "id": 22,
       "title": "Model cost per ticket",
       "description": "Only calls smelt has a price for. Local models have none, so a ticket worked by them alone is missing here. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
       "datasource": {
@@ -1690,7 +1865,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 40,
+        "y": 49,
         "w": 8,
         "h": 8
       },
@@ -1701,7 +1876,7 @@
             "type": "datasource",
             "uid": "-- Dashboard --"
           },
-          "panelId": 17,
+          "panelId": 18,
           "withTransforms": false
         }
       ],
@@ -1805,7 +1980,7 @@
     },
     {
       "type": "table",
-      "id": 22,
+      "id": 23,
       "title": "Average seat length by persona",
       "description": "From start to finish, waiting included. All seats, whether or not they carry a ticket. Undercounts: most work longer than a couple of minutes is missing if it ended before Tempo's live_store slack was raised (monitoring/config/tempo.yaml).",
       "datasource": {
@@ -1814,7 +1989,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 49,
         "w": 8,
         "h": 8
       },
@@ -1897,7 +2072,7 @@
     },
     {
       "type": "table",
-      "id": 23,
+      "id": 24,
       "title": "Finished seats",
       "description": "The seats behind the numbers above. The span link opens the ticket's whole trace. Tempo's search can leave out seats of a very long trace.",
       "datasource": {
@@ -1906,7 +2081,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 57,
         "w": 24,
         "h": 9
       },
@@ -1992,12 +2167,12 @@
     },
     {
       "type": "row",
-      "id": 24,
+      "id": 25,
       "title": "2 · How smelt itself is doing",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 57,
+        "y": 66,
         "w": 24,
         "h": 1
       },
@@ -2005,7 +2180,7 @@
     },
     {
       "type": "state-timeline",
-      "id": 25,
+      "id": 26,
       "title": "Alerts",
       "description": "When each smelt alert was firing. The (none) line is always there; with nothing under it, none fired.",
       "datasource": {
@@ -2014,7 +2189,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 58,
+        "y": 67,
         "w": 12,
         "h": 8
       },
@@ -2084,7 +2259,7 @@
     },
     {
       "type": "timeseries",
-      "id": 26,
+      "id": 27,
       "title": "Failures",
       "description": "How many of each. Sandbox starts leave out the reasons the alert leaves out: cancelled, already running, volume pinned.",
       "datasource": {
@@ -2093,7 +2268,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 58,
+        "y": 67,
         "w": 12,
         "h": 8
       },
@@ -2247,7 +2422,7 @@
     },
     {
       "type": "table",
-      "id": 27,
+      "id": 28,
       "title": "Tool errors",
       "description": "Errors per tool over the time range, worst 15. 'caller' is a call the agent got wrong; 'tool' is the tool itself failing.",
       "datasource": {
@@ -2256,7 +2431,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 66,
+        "y": 75,
         "w": 12,
         "h": 9
       },
@@ -2340,7 +2515,7 @@
     },
     {
       "type": "timeseries",
-      "id": 28,
+      "id": 29,
       "title": "Turns waiting",
       "description": "Turns held before a model call: slot is the model's request limit, gate is a Claude usage limit, retry is waiting to try again.",
       "datasource": {
@@ -2349,7 +2524,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 66,
+        "y": 75,
         "w": 6,
         "h": 9
       },
@@ -2452,7 +2627,7 @@
     },
     {
       "type": "timeseries",
-      "id": 29,
+      "id": 30,
       "title": "Longest stuck",
       "description": "Age of the oldest of each. They alert at 3.5, 4 and 6 hours.",
       "datasource": {
@@ -2461,7 +2636,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 66,
+        "y": 75,
         "w": 6,
         "h": 9
       },
@@ -2584,7 +2759,7 @@
     },
     {
       "type": "timeseries",
-      "id": 30,
+      "id": 31,
       "title": "Page and API latency, p95",
       "description": "95% of requests were at least this fast.",
       "datasource": {
@@ -2593,7 +2768,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 75,
+        "y": 84,
         "w": 8,
         "h": 8
       },
@@ -2719,7 +2894,7 @@
     },
     {
       "type": "timeseries",
-      "id": 31,
+      "id": 32,
       "title": "Model call time, median",
       "description": "Half of the calls to each model finished within this. Claude Code calls aren't in it: they send no chat span.",
       "datasource": {
@@ -2728,7 +2903,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 75,
+        "y": 84,
         "w": 8,
         "h": 8
       },
@@ -2784,7 +2959,7 @@
     },
     {
       "type": "timeseries",
-      "id": 32,
+      "id": 33,
       "title": "Compaction and sandbox start, average",
       "description": "Average per hour. Sandbox start includes waiting for room on the cluster.",
       "datasource": {
@@ -2793,7 +2968,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 75,
+        "y": 84,
         "w": 8,
         "h": 8
       },
@@ -2893,7 +3068,7 @@
     },
     {
       "type": "timeseries",
-      "id": 33,
+      "id": 34,
       "title": "Server memory",
       "description": "The smelt server pod; during a deploy, the larger of the old and new.",
       "datasource": {
@@ -2902,7 +3077,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 83,
+        "y": 92,
         "w": 8,
         "h": 8
       },
@@ -3009,7 +3184,7 @@
     },
     {
       "type": "timeseries",
-      "id": 34,
+      "id": 35,
       "title": "Database connections",
       "description": "The server's Postgres pool.",
       "datasource": {
@@ -3018,7 +3193,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 83,
+        "y": 92,
         "w": 8,
         "h": 8
       },
@@ -3116,7 +3291,7 @@
     },
     {
       "type": "timeseries",
-      "id": 35,
+      "id": 36,
       "title": "Database size",
       "description": "smelt's Postgres database.",
       "datasource": {
@@ -3125,7 +3300,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 83,
+        "y": 92,
         "w": 8,
         "h": 8
       },

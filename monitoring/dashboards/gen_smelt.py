@@ -73,10 +73,23 @@ p.append(graph("What agents wait for",
                unit="s", bars=True, stack=True, overrides=WAITS, legend=True, ds=TEMPO))
 y += 9
 p.append(bars("Command time by kind", kind_sum('span.smelt.kind="command"', "sum_over_time(span:duration)", "span.smelt.command_kind"),
-              gp(0, y, 12, 8), "Time commands ran, by the kind the agent gave: ci-wait is waiting on CI. Untagged means the agent gave none."))
+              gp(0, y, 12, 8), "Time commands ran, by the kind the agent gave. Untagged means it gave none. Agents tag waiting on CI as ci-wait or wait: what each slow command ran is below."))
 p.append(bars("Failed commands by kind", kind_sum('span.smelt.kind="command" && span.smelt.exit_code != 0', "count_over_time()", "span.smelt.command_kind"),
               gp(12, y, 12, 8), "Commands that ended with a non-zero exit code. A failing test run is often the work itself (a test written first), so look for a change, not for zero.", unit="none", decimals=0))
 y += 8
+p.append(panel("table", "Commands over 5 minutes", gp(0, y, 24, 9),
+               [traceql(f'{{{AGENT} && span.smelt.kind="command" && span.smelt.command != nil && span:duration > 5m}} | select(span.smelt.prop.ticket, span.smelt.command_kind, span.smelt.command, span.smelt.exit_code)', tableType="spans", spss=100)],
+               "What the slow commands ran, longest first. smelt takes out the secrets it recognises. Hover a command to open it in full. Only commands from 2026-12-31 on have their text. The span link opens the whole trace.",
+               {"showHeader": True, "cellHeight": "sm", "sortBy": [{"displayName": "Duration", "desc": True}]},
+               {"custom": {"align": "auto"}},
+               [by_name("Command", custom__minWidth=500, custom__inspect=True), by_name("Start time", custom__width=175), by_name("Kind", custom__width=150),
+                by_name("Duration", custom__width=110), by_name("Exit code", custom__width=90), by_name("Span ID", custom__width=160),
+                by_name("Ticket", custom__width=100, links=[{"title": "Everything about ${__value.raw}", "url": "/d/smelt-ticket/smelt-ticket?var-ticket=${__value.raw}&var-trace=${__data.fields.traceIdHidden}&${__url_time_range}"}])], ds=TEMPO,
+               transformations=[{"id": "organize", "options": {
+                   "excludeByName": {k: True for k in ("traceService", "traceName", "name", "service.name", "smelt.kind")},
+                   "indexByName": {"Start time": 0, "smelt.prop.ticket": 1, "smelt.command_kind": 2, "smelt.command": 3, "Duration": 4, "smelt.exit_code": 5, "Span ID": 6},
+                   "renameByName": {"smelt.prop.ticket": "Ticket", "smelt.command_kind": "Kind", "smelt.command": "Command", "smelt.exit_code": "Exit code"}}}]))
+y += 9
 
 SUMS = ", ".join(f"NULLIF(SUM(IF(v.`span.smelt.kind` = '\"{k}\"', v.__value__, 0)), 0) AS `{n}`" for k, n in [
     ("seat", "Seats' lives"), ("inference", "Model"), ("command", "Commands"), ("tool", "Tools"), ("wait.child", "Wait: child"),

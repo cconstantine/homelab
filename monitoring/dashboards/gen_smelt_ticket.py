@@ -48,7 +48,7 @@ y += 4
 p.append({"type": "row", "id": nid(), "title": "$ticket", "collapsed": False, "gridPos": gp(0, y, 24, 1), "panels": [], "repeat": "trace"}); y += 1
 
 p.append(shared(SOURCE, "Trace $trace", "SUMMARY", "stat", gp(0, y, 24, 4),
-                "Running until every seat has ended. Elapsed is first seat start to last end; Model and Command time add up all seats, so they can exceed it. Reviews counts code-reviewer seats. Cost is only for calls smelt has a price for: local models have none.",
+                "Running until every seat has ended. Elapsed is first seat start to last end; Model and Command time add up all seats, so they can exceed it. Reviews counts code-reviewer seats. CI wait is commands of a ci-wait kind or that ran scripts/ci-wait. Cost is only for calls smelt has a price for: local models have none.",
                 {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "/.*/", "values": False}, "colorMode": "value", "graphMode": "none",
                  "textMode": "value_and_name", "justifyMode": "center", "orientation": "vertical", "text": {"titleSize": 12, "valueSize": 20}},
                 {"color": {"mode": "thresholds"}, "thresholds": PLAIN, "noValue": "–"},
@@ -57,18 +57,22 @@ p.append(shared(SOURCE, "Trace $trace", "SUMMARY", "stat", gp(0, y, 24, 4),
 
 STATE = states(("model", BLUE), ("tool", YELLOW), ("compaction", MAGENTA),
                ("waiting on a child", "#3d4147"), ("waiting on its parent", PINK), ("waiting on you", RED), ("waiting for room", GREY),
-               ("test", ORANGE), ("ci-wait", VIOLET), ("build", GREEN), ("other command", AQUA), ("idle", "transparent"))
+               ("idle", "transparent"))
+# A command's state is its kind, any name the agent chose: colour the usual ones
+# by how they start. The rest get the threshold colour, AQUA.
+STATE += [{"type": "regex", "options": {"pattern": f"/^({k})([-_].*)?$/", "result": {"color": c, "index": 20 + i}}} for i, (k, c) in enumerate((
+    ("test", ORANGE), ("ci[-_]wait", VIOLET), ("build", GREEN), ("wait", "#b9a6ff"), ("untagged", "#a08a6b")))]
 p.append(shared(SOURCE, "Flame chart: what each seat was doing, when", "TIMELINE", "state-timeline", gp(0, y, 24, 14),
-               "A lane per seat, in the order they started, and one below it for its commands, which run while the model works. Drag across it to zoom; the traces link at the top fits the whole ticket. Gaps inside a turn are mostly waiting for a free model slot, which smelt records per turn and not as a step: see Slot wait in Turns. A seat still running has no persona yet: smelt sends that when the seat ends.",
+               "A lane per seat, in the order they started, and one below it for its commands, which run while the model works. A command shows the kind the agent gave it (untagged: none); usual kinds have their own colour, the rest share one. What it ran is in Commands. Drag across it to zoom; the traces link at the top fits the whole ticket. Gaps inside a turn are mostly waiting for a free model slot, which smelt records per turn and not as a step: see Slot wait in Turns. A seat still running has no persona yet: smelt sends that when the seat ends.",
                {"showValue": "never", "rowHeight": 0.85, "mergeValues": True, "alignValue": "left",
                 "legend": {"showLegend": True, "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "single"}},
-               {"custom": {"fillOpacity": 90, "lineWidth": 0}, "mappings": STATE, "color": {"mode": "thresholds"}, "thresholds": thr(("transparent", None))},
+               {"custom": {"fillOpacity": 90, "lineWidth": 0}, "mappings": STATE, "color": {"mode": "thresholds"}, "thresholds": thr((AQUA, None))},
                then=[{"id": "convertFieldType", "options": {"conversions": [{"targetField": "t", "destinationType": "time"}]}},
                                 {"id": "partitionByValues", "options": {"fields": ["lane"], "keepFields": False, "naming": {"asLabels": True}}},
                                 {"id": "renameByRegex", "options": {"regex": "^state (.*)$", "renamePattern": "$1"}}]))
 y += 14
 p.append(shared(SOURCE, "Flame graph: where the time went", "FLAME", "flamegraph", gp(0, y, 24, 8),
-               "The same time added up: seat, then kind of work, then the model, command kind, tool or wait. Width is time. Click a block to focus on it. Waiting on a child is that child's own time seen from its parent, so the total is more than the time worked.",
+               "The same time added up: seat, then kind of work, then the model, command kind, tool or wait, and under a command kind the commands themselves. Width is time. Click a block to focus on it. Waiting on a child is that child's own time seen from its parent, so the total is more than the time worked.",
                {}, {"unit": "ns"}))
 y += 8
 p.append(table("Seats", "SEATS", gp(0, y, 24, 8),
@@ -79,11 +83,12 @@ p.append(table("Seats", "SEATS", gp(0, y, 24, 8),
                     {"title": "Open in smelt", "url": "https://smelt.constantlee.us/conversation/${__value.raw}", "targetBlank": True},
                     {"title": "Show its log lines below", "url": "/d/smelt-ticket/smelt-ticket?${__url_time_range}&${ticket:queryparam}&${trace:queryparam}&var-conversation=${__value.raw}"}])]))
 y += 8
-p.append(table("Longest steps", "LONGEST", gp(0, y, 12, 9), "The 25 longest single steps: the first place to look for lost time.",
-               [by_name("Length", unit="ms", decimals=1), by_name("Step", custom__minWidth=200), by_name("Started", custom__minWidth=175)]))
-p.append(table("Commands", "COMMANDS", gp(12, y, 12, 9), "Every command, newest first. Length runs to its finished notice. smelt never records the command's text, since it can hold a secret.",
-               [by_name("Length", unit="ms", decimals=1), by_name("Exit code", **FAILED), by_name("Started", custom__minWidth=175)]))
+p.append(table("Longest steps", "LONGEST", gp(0, y, 24, 9), "The 25 longest single steps: the first place to look for lost time.",
+               [by_name("Length", unit="ms", decimals=1, custom__width=100), by_name("Seat", custom__width=140), by_name("Step", custom__minWidth=320, custom__inspect=True), by_name("Error", custom__width=250), by_name("Started", custom__width=175)]))
 y += 9
+p.append(table("Commands", "COMMANDS", gp(0, y, 24, 10), "Every command, newest first. Length runs to its finished notice. Command is what ran, with the secrets smelt recognised taken out; it is blank before 2026-12-31. Hover a cell to open it in full.",
+               [by_name("Command", custom__minWidth=320, custom__inspect=True), by_name("Length", unit="ms", decimals=1, custom__width=100), by_name("Seat", custom__width=140), by_name("Kind", custom__width=150), by_name("Exit code", custom__width=90, **FAILED), by_name("Started", custom__width=175)]))
+y += 10
 p.append(table("Commands by kind", "COMMAND_KINDS", gp(0, y, 12, 8), "The kind is what the agent called it; untagged means it gave none.",
                [*units("ms", "Total", "Longest", decimals=1), by_name("Failed", **FAILED)]))
 p.append(table("Tools", "TOOLS", gp(12, y, 12, 8), "Calls and time per tool. run_command is only the call that starts a command; the command's own time is to the left.",
