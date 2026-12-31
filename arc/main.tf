@@ -56,13 +56,15 @@ locals {
     # Developer sandbox's request. browser's limit stays at 16Gi for the page
     # cache its build fills. SME-1260 sizes both sets again once the crate
     # split is done.
+    # browser went from 8Gi to 5Gi on 2026-12-30: over the 4 days to then its
+    # dind peaked at 4.4GiB without page cache (9.4GiB working set).
     # No CPU limit: a cold build uses every idle core.
     #
     # Runners exist only while jobs run (min 0), so the reservations are
     # held only then; a job waits about a minute for its pod. Up to three per
     # job, so three PRs can build at once (2026-11-25; was two), one per node
     # of host_storage.nodes (podAntiAffinity below): two dockerds can't share
-    # a node's cache directory. A server and a browser runner (16Gi + 8Gi)
+    # a node's cache directory. A server and a browser runner (16Gi + 5Gi)
     # fit together on any of the nodes when no big sandbox is there; with
     # one on a 31GiB node, only a browser runner fits beside it, and the
     # rest wait for room.
@@ -99,7 +101,7 @@ locals {
         max      = 3
         dir      = "/var/lib/arc-runner-smelt-browser"
         resources = {
-          requests = { cpu = "3", memory = "8Gi" }
+          requests = { cpu = "3", memory = "5Gi" }
           limits   = { memory = "16Gi" }
         }
       }
