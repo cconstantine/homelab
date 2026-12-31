@@ -515,7 +515,7 @@
       "type": "state-timeline",
       "id": 7,
       "title": "Flame chart: what each seat was doing, when",
-      "description": "A lane per seat, in the order they started, and one below it for its commands, which run while the model works. A command shows the kind the agent gave it (untagged: none); usual kinds have their own colour, the rest share one. What it ran is in Commands. Drag across it to zoom; the traces link at the top fits the whole ticket. Gaps inside a turn are mostly waiting for a free model slot, which smelt records per turn and not as a step: see Slot wait in Turns. A seat still running has no persona yet: smelt sends that when the seat ends.",
+      "description": "A lane per seat, in the order they started, and one below it for its commands, which run while the model works. A command shows the kind the agent gave it (untagged: none); usual kinds have their own colour, the rest share one: hover for the name. What it ran is in Commands. Drag across it to zoom; the traces link at the top fits the whole ticket. Gaps inside a turn are mostly waiting for a free model slot, which smelt records per turn and not as a step: see Slot wait in Turns. A seat still running has no persona yet: smelt sends that when the seat ends.",
       "datasource": {
         "type": "datasource",
         "uid": "-- Dashboard --"
@@ -543,7 +543,7 @@
         "mergeValues": true,
         "alignValue": "left",
         "legend": {
-          "showLegend": true,
+          "showLegend": false,
           "displayMode": "list",
           "placement": "bottom"
         },
@@ -616,9 +616,9 @@
             {
               "type": "regex",
               "options": {
-                "pattern": "/^(ci[-_]wait)([-_].*)?$/",
+                "pattern": "/^(build)([-_].*)?$/",
                 "result": {
-                  "color": "#9887ef",
+                  "color": "#0aac23",
                   "index": 21
                 }
               }
@@ -626,20 +626,10 @@
             {
               "type": "regex",
               "options": {
-                "pattern": "/^(build)([-_].*)?$/",
+                "pattern": "/^(wait|ci[-_]wait)([-_].*)?$/",
                 "result": {
-                  "color": "#0aac23",
+                  "color": "#9887ef",
                   "index": 22
-                }
-              }
-            },
-            {
-              "type": "regex",
-              "options": {
-                "pattern": "/^(wait)([-_].*)?$/",
-                "result": {
-                  "color": "#b9a6ff",
-                  "index": 23
                 }
               }
             },
@@ -649,7 +639,7 @@
                 "pattern": "/^(untagged)([-_].*)?$/",
                 "result": {
                   "color": "#a08a6b",
-                  "index": 24
+                  "index": 23
                 }
               }
             }
@@ -709,8 +699,24 @@
       ]
     },
     {
-      "type": "flamegraph",
+      "type": "text",
       "id": 8,
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 2
+      },
+      "options": {
+        "mode": "html",
+        "content": "<div><b>Seat:</b>&ensp;<span style=\"color:#338ced\">&#9632;</span>&nbsp;model&ensp; <span style=\"color:#d28e05\">&#9632;</span>&nbsp;tool&ensp; <span style=\"color:#e24d8b\">&#9632;</span>&nbsp;compaction&ensp; <span style=\"color:#3d4147\">&#9632;</span>&nbsp;waiting&nbsp;on&nbsp;a&nbsp;child&ensp; <span style=\"color:#ee7fac\">&#9632;</span>&nbsp;waiting&nbsp;on&nbsp;its&nbsp;parent&ensp; <span style=\"color:#dc3c3d\">&#9632;</span>&nbsp;waiting&nbsp;on&nbsp;you&ensp; <span style=\"color:#8e8e8e\">&#9632;</span>&nbsp;waiting&nbsp;for&nbsp;room&emsp; <b>Commands:</b>&ensp;<span style=\"color:#e76624\">&#9632;</span>&nbsp;test&ensp; <span style=\"color:#0aac23\">&#9632;</span>&nbsp;build&ensp; <span style=\"color:#9887ef\">&#9632;</span>&nbsp;wait&nbsp;(CI&nbsp;or&nbsp;other)&ensp; <span style=\"color:#a08a6b\">&#9632;</span>&nbsp;untagged&ensp; <span style=\"color:#00a888\">&#9632;</span>&nbsp;any&nbsp;other&nbsp;kind&nbsp;(hover&nbsp;for&nbsp;its&nbsp;name)</div>"
+      }
+    },
+    {
+      "type": "flamegraph",
+      "id": 9,
       "title": "Flame graph: where the time went",
       "description": "The same time added up: seat, then kind of work, then the model, command kind, tool or wait, and under a command kind the commands themselves. Width is time. Click a block to focus on it. Waiting on a child is that child's own time seen from its parent, so the total is more than the time worked.",
       "datasource": {
@@ -719,7 +725,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 25,
         "w": 24,
         "h": 8
       },
@@ -752,7 +758,7 @@
     },
     {
       "type": "table",
-      "id": 9,
+      "id": 10,
       "title": "Seats",
       "description": "Each agent that worked on the ticket. Length is start to end, or to its latest work if still running. Sandbox and Docker are the CPU and memory it reserved. Click a conversation to open it in smelt, or to show its log lines below.",
       "datasource": {
@@ -761,7 +767,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 33,
         "w": 24,
         "h": 8
       },
@@ -1043,7 +1049,7 @@
     },
     {
       "type": "table",
-      "id": 10,
+      "id": 11,
       "title": "Longest steps",
       "description": "The 25 longest single steps: the first place to look for lost time.",
       "datasource": {
@@ -1052,7 +1058,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 41,
         "w": 24,
         "h": 9
       },
@@ -1164,7 +1170,7 @@
     },
     {
       "type": "table",
-      "id": 11,
+      "id": 12,
       "title": "Commands",
       "description": "Every command, newest first. Length runs to its finished notice. Command is what ran, with the secrets smelt recognised taken out; it is blank before 2026-12-31. Hover a cell to open it in full.",
       "datasource": {
@@ -1173,7 +1179,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 50,
         "w": 24,
         "h": 10
       },
@@ -1325,7 +1331,7 @@
     },
     {
       "type": "table",
-      "id": 12,
+      "id": 13,
       "title": "Commands by kind",
       "description": "The kind is what the agent called it; untagged means it gave none.",
       "datasource": {
@@ -1334,7 +1340,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 58,
+        "y": 60,
         "w": 12,
         "h": 8
       },
@@ -1442,7 +1448,7 @@
     },
     {
       "type": "table",
-      "id": 13,
+      "id": 14,
       "title": "Tools",
       "description": "Calls and time per tool. run_command is only the call that starts a command; the command's own time is to the left.",
       "datasource": {
@@ -1451,7 +1457,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 58,
+        "y": 60,
         "w": 12,
         "h": 8
       },
@@ -1535,7 +1541,7 @@
     },
     {
       "type": "table",
-      "id": 14,
+      "id": 15,
       "title": "Models",
       "description": "New input is tokens the model had to read afresh; cached input it had read before.",
       "datasource": {
@@ -1544,7 +1550,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 66,
+        "y": 68,
         "w": 24,
         "h": 5
       },
@@ -1717,7 +1723,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 71,
+        "y": 73,
         "w": 24,
         "h": 16
       },
@@ -1829,12 +1835,12 @@
     },
     {
       "type": "row",
-      "id": 16,
+      "id": 17,
       "title": "Turns and logs",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 87,
+        "y": 89,
         "w": 24,
         "h": 1
       },
@@ -1842,7 +1848,7 @@
     },
     {
       "type": "table",
-      "id": 17,
+      "id": 18,
       "title": "Turns",
       "description": "Each turn a seat took, newest first. Slot wait is time held for a free model slot; first text is how long until the first words. The span link opens that turn's own trace.",
       "datasource": {
@@ -1851,7 +1857,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 88,
+        "y": 90,
         "w": 24,
         "h": 9
       },
@@ -2007,7 +2013,7 @@
     },
     {
       "type": "logs",
-      "id": 18,
+      "id": 19,
       "title": "Server log for conversation $conversation",
       "description": "Pick a conversation in the Seats table.",
       "datasource": {
@@ -2016,7 +2022,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 97,
+        "y": 99,
         "w": 24,
         "h": 10
       },

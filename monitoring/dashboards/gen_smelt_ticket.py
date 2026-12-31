@@ -55,22 +55,35 @@ p.append(shared(SOURCE, "Trace $trace", "SUMMARY", "stat", gp(0, y, 24, 4),
                 [by_name("Status", mappings=DONE), by_name("Started", unit="time:MMM D HH:mm"), *units("ms", "Elapsed", "Model time", "Command time", "CI wait", decimals=1),
                  by_name("Failed commands", thresholds=thr(("text", None), (YELLOW, 1))), by_name("Output tokens", unit="short"), by_name("Cost", unit="currencyUSD", decimals=2)])); y += 4
 
-STATE = states(("model", BLUE), ("tool", YELLOW), ("compaction", MAGENTA),
-               ("waiting on a child", "#3d4147"), ("waiting on its parent", PINK), ("waiting on you", RED), ("waiting for room", GREY),
-               ("idle", "transparent"))
+WORK = (("model", BLUE), ("tool", YELLOW), ("compaction", MAGENTA), ("waiting on a child", "#3d4147"),
+        ("waiting on its parent", PINK), ("waiting on you", RED), ("waiting for room", GREY))
 # A command's state is its kind, any name the agent chose: colour the usual ones
-# by how they start. The rest get the threshold colour, AQUA.
-STATE += [{"type": "regex", "options": {"pattern": f"/^({k})([-_].*)?$/", "result": {"color": c, "index": 20 + i}}} for i, (k, c) in enumerate((
-    ("test", ORANGE), ("ci[-_]wait", VIOLET), ("build", GREEN), ("wait", "#b9a6ff"), ("untagged", "#a08a6b")))]
+# by how they start (label, pattern, colour). The rest get the threshold colour.
+KINDS = (("test", "test", ORANGE), ("build", "build", GREEN), ("wait (CI or other)", "wait|ci[-_]wait", VIOLET),
+         ("untagged", "untagged", "#a08a6b"))
+STATE = states(*WORK, ("idle", "transparent")) + [
+    {"type": "regex", "options": {"pattern": f"/^({k})([-_].*)?$/", "result": {"color": c, "index": 20 + i}}} for i, (_, k, c) in enumerate(KINDS)]
+
+
+def key(title, pairs):
+    return f"<b>{title}</b>&ensp;" + "&ensp; ".join(f'<span style="color:{c}">&#9632;</span>&nbsp;{n.replace(" ", "&nbsp;")}' for n, c in pairs)
+
+
+# The chart's own legend has an entry per kind, dozens on some tickets. Giving
+# kinds of a colour one label there would also hide the kind on hover, so the
+# legend is this text panel under the chart.
+KEY = "<div>" + key("Seat:", WORK) + "&emsp; " + key("Commands:", [(n, c) for n, _, c in KINDS] + [("any other kind (hover for its name)", AQUA)]) + "</div>"
 p.append(shared(SOURCE, "Flame chart: what each seat was doing, when", "TIMELINE", "state-timeline", gp(0, y, 24, 14),
-               "A lane per seat, in the order they started, and one below it for its commands, which run while the model works. A command shows the kind the agent gave it (untagged: none); usual kinds have their own colour, the rest share one. What it ran is in Commands. Drag across it to zoom; the traces link at the top fits the whole ticket. Gaps inside a turn are mostly waiting for a free model slot, which smelt records per turn and not as a step: see Slot wait in Turns. A seat still running has no persona yet: smelt sends that when the seat ends.",
+               "A lane per seat, in the order they started, and one below it for its commands, which run while the model works. A command shows the kind the agent gave it (untagged: none); usual kinds have their own colour, the rest share one: hover for the name. What it ran is in Commands. Drag across it to zoom; the traces link at the top fits the whole ticket. Gaps inside a turn are mostly waiting for a free model slot, which smelt records per turn and not as a step: see Slot wait in Turns. A seat still running has no persona yet: smelt sends that when the seat ends.",
                {"showValue": "never", "rowHeight": 0.85, "mergeValues": True, "alignValue": "left",
-                "legend": {"showLegend": True, "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "single"}},
+                "legend": {"showLegend": False, "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "single"}},
                {"custom": {"fillOpacity": 90, "lineWidth": 0}, "mappings": STATE, "color": {"mode": "thresholds"}, "thresholds": thr((AQUA, None))},
                then=[{"id": "convertFieldType", "options": {"conversions": [{"targetField": "t", "destinationType": "time"}]}},
                                 {"id": "partitionByValues", "options": {"fields": ["lane"], "keepFields": False, "naming": {"asLabels": True}}},
                                 {"id": "renameByRegex", "options": {"regex": "^state (.*)$", "renamePattern": "$1"}}]))
 y += 14
+p.append({"type": "text", "id": nid(), "title": "", "transparent": True, "gridPos": gp(0, y, 24, 2), "options": {"mode": "html", "content": KEY}})
+y += 2
 p.append(shared(SOURCE, "Flame graph: where the time went", "FLAME", "flamegraph", gp(0, y, 24, 8),
                "The same time added up: seat, then kind of work, then the model, command kind, tool or wait, and under a command kind the commands themselves. Width is time. Click a block to focus on it. Waiting on a child is that child's own time seen from its parent, so the total is more than the time worked.",
                {}, {"unit": "ns"}))
