@@ -17,7 +17,7 @@ locals {
     } },
     # One runner per smelt CI job, so the jobs run side by side and each
     # keeps a cache of its own; ci.yml names them. Docker storage and the CI
-    # build cache (see ci_cache_path) are on the node's own disk rather than
+    # build cache (see ci_storage_path) are on the node's own disk rather than
     # local-path PVCs: those live on homelab's SATA SSD with the rest of k3s,
     # which smelt's tests kept 95-100% busy. This path is on the node's root
     # disk, and every runner needs its own: two dockerds can't share one.
@@ -62,9 +62,12 @@ locals {
     #
     # Runners exist only while jobs run (min 0), so the reservations are
     # held only then; a job waits about a minute for its pod. Up to three per
-    # job, so three PRs can build at once (2026-11-25; was two), one per node
-    # of host_storage.nodes (podAntiAffinity below): two dockerds can't share
-    # a node's cache directory. A server and a browser runner (16Gi + 5Gi)
+    # job, so three PRs can build at once (2026-11-25; was two). Runners
+    # prefer a node with no other (podAntiAffinity below) but share one when
+    # they must, each in a slot of its own (see nested_dockerd): two dockerds
+    # can't share a directory. A second runner of one set on a node uses
+    # slot-1, which starts cold and holds another cache's worth of disk. A
+    # server and a browser runner (16Gi + 5Gi)
     # fit together on any of the nodes when no big sandbox is there; with
     # one on a 31GiB node, only a browser runner fits beside it, and the
     # rest wait for room.
@@ -105,6 +108,41 @@ locals {
           limits   = { memory = "16Gi" }
         }
       }
+      # The per-crate jobs (ci.yml's `crate` matrix), which build and test one
+      # crate; scripts/ci-changes-scan picks a crate's class. Measured per
+      # crate on 2026-12-31: a cold build without sccache at
+      # CARGO_BUILD_JOBS=4, then its tests, memory without page cache and
+      # with the job's Postgres (and k3s where it has one):
+      # - small, 12 crates: 1.3GiB at most, no k3s.
+      # - medium, the other 12: 2.3-3.2GiB for most, 4.5GiB for smelt-turn
+      #   and 5.8GiB for smelt-sandbox with its k3s.
+      # Requests cover that and dockerd; the limits leave room for the page
+      # cache. The builds average 2-3.5 cores and most tests about one, and
+      # there's no CPU limit, so the CPU requests are only a floor.
+      # Each dir is inside smelt-amd64's, so on homelab it's on the same bind
+      # mount and needs nothing set up by hand.
+      "smelt-amd64-small" = {
+        platform = "amd64"
+        nodes    = ["homelab", "system76", "cachyos-x8664", "framework", "ryzen"]
+        avoid    = ["ryzen"]
+        max      = 5
+        dir      = "/var/lib/arc-runner-smelt/small"
+        resources = {
+          requests = { cpu = "1", memory = "2Gi" }
+          limits   = { memory = "6Gi" }
+        }
+      }
+      "smelt-amd64-medium" = {
+        platform = "amd64"
+        nodes    = ["homelab", "system76", "cachyos-x8664", "framework", "ryzen"]
+        avoid    = ["ryzen"]
+        max      = 5
+        dir      = "/var/lib/arc-runner-smelt/medium"
+        resources = {
+          requests = { cpu = "2", memory = "6Gi" }
+          limits   = { memory = "12Gi" }
+        }
+      }
       } : name => {
       github_config_url    = "https://github.com/cconstantine/smelt"
       github_config_secret = "arc-github-pat-smelt"
@@ -130,8 +168,33 @@ locals {
   # Prometheus. This keeps dockerd and every container it starts inside the
   # dind container's own cgroup, and writes nowhere else. Runs as `sh -c
   # <this> start-dockerd <dockerd args>`.
+  #
+  # With SLOT_ROOT set (host_storage sets), it first claims a slot: the first
+  # directory of $SLOT_ROOT, $SLOT_ROOT/slot-1, slot-2... whose lock no runner
+  # on the node holds. The slot holds the runner's Docker storage and CI cache,
+  # so runners of one set can share a node. dockerd inherits the lock (fd 9),
+  # so it's held until the container's last process ends, however it ends.
+  # /var/run/ci-slot tells the runner container which slot it has.
   nested_dockerd = <<-EOT
     set -eu
+    if [ -n "$${SLOT_ROOT:-}" ]; then
+      n=0
+      while :; do
+        slot=$SLOT_ROOT
+        [ "$n" -eq 0 ] || slot=$SLOT_ROOT/slot-$n
+        mkdir -p "$slot/docker" "$slot/ci-cache"
+        exec 9>"$slot/.runner-lock"
+        flock -n 9 && break
+        n=$((n + 1))
+        [ "$n" -lt 10 ] || { echo "no free slot in $SLOT_ROOT" >&2; exit 1; }
+      done
+      # The runner user writes the cache.
+      chown 1001:1001 "$slot/ci-cache"
+      mkdir -p /var/lib/docker
+      mount --bind "$slot/docker" /var/lib/docker
+      echo "$slot" > /var/run/ci-slot
+      echo "claimed $slot"
+    fi
     self=$(sed -n 's/^0:://p' /proc/self/cgroup)
     base=/sys/fs/cgroup$self
     mkdir -p "$base/dockerd"
@@ -151,9 +214,10 @@ locals {
     exec dockerd --cgroup-parent="$self/docker" "$@"
   EOT
 
-  # Mounted at the same path in the runner and dind containers, so a job can
-  # bind-mount it into its own containers. Runners with host_storage get one.
-  ci_cache_path = "/home/runner/ci-cache"
+  # The set's directory on the node, mounted at the same path in the runner and
+  # dind containers, so a job can bind-mount its cache (CI_CACHE_DIR, in the
+  # runner's slot) into its own containers. Runners with host_storage get one.
+  ci_storage_path = "/home/runner/ci-storage"
 
   # Which node a run landed on, for every runner container: smelt's CI prints
   # it and puts it in its test-time artifacts' names (SME-1230).
@@ -293,9 +357,7 @@ resource "helm_release" "arc_runner_set" {
         nodeSelector = {
           "kubernetes.io/arch" = local.runner_node_arch[each.value.platform]
         }
-        # Only nodes that keep a copy of the cache (host_storage.nodes), and
-        # never two of this set's runners on one node: they'd share its
-        # cache directories.
+        # Only nodes that keep a copy of the cache (host_storage.nodes).
         affinity = each.value.host_storage == null ? null : {
           nodeAffinity = {
             requiredDuringSchedulingIgnoredDuringExecution = {
@@ -321,20 +383,12 @@ resource "helm_release" "arc_runner_set" {
             } if length(avoid) > 0]
           }
           podAntiAffinity = {
-            requiredDuringSchedulingIgnoredDuringExecution = [{
-              topologyKey = "kubernetes.io/hostname"
-              labelSelector = {
-                matchLabels = { "actions.github.com/scale-set-name" = "arc-runner-${each.key}" }
-              }
-            }]
-            # And, where there's room, not beside another host_storage set's
-            # runner (smelt's server and browser jobs): each is several cores
-            # and ~10GiB of cargo, Postgres and k3s. Only sets of its own
-            # platform: the others can't share its nodes anyway. None at all
-            # when it's the only one: an In with no values is refused.
-            preferredDuringSchedulingIgnoredDuringExecution = [for others in [
-              [for k, t in local.runner_targets : "arc-runner-${k}" if t.host_storage != null && k != each.key && t.platform == each.value.platform]
-              ] : {
+            # Where there's room, not beside another host_storage runner, of
+            # this set or another: each is cores and GiB of cargo, Postgres
+            # and k3s, and a second of this set gets a colder slot. Only a
+            # preference: they share a node when the others are full. Only
+            # sets of its own platform: the others can't share its nodes.
+            preferredDuringSchedulingIgnoredDuringExecution = [{
               weight = 100
               podAffinityTerm = {
                 topologyKey = "kubernetes.io/hostname"
@@ -342,24 +396,14 @@ resource "helm_release" "arc_runner_set" {
                   matchExpressions = [{
                     key      = "actions.github.com/scale-set-name"
                     operator = "In"
-                    values   = others
+                    values   = [for k, t in local.runner_targets : "arc-runner-${k}" if t.host_storage != null && t.platform == each.value.platform]
                   }]
                 }
               }
-            } if length(others) > 0]
+            }]
           }
         }
-        initContainers = concat(each.value.host_storage == null ? [] : [
-          {
-            # hostPath creates the cache dir root-owned; the runner user
-            # (1001) writes it.
-            name            = "own-ci-cache"
-            image           = "docker:dind"
-            command         = ["chown", "1001:1001", "/ci-cache"]
-            securityContext = { runAsUser = 0 }
-            volumeMounts    = [{ name = "ci-cache", mountPath = "/ci-cache" }]
-          },
-          ], [
+        initContainers = [
           {
             name    = "init-dind-externals"
             image   = "ghcr.io/actions/actions-runner:latest"
@@ -373,10 +417,10 @@ resource "helm_release" "arc_runner_set" {
             {
               name  = "dind"
               image = "docker:dind"
-              env = [{
+              env = concat([{
                 name  = "DOCKER_GROUP_GID"
                 value = "123"
-              }]
+              }], each.value.host_storage != null ? [{ name = "SLOT_ROOT", value = local.ci_storage_path }] : [])
               securityContext = {
                 privileged = true
               }
@@ -392,9 +436,12 @@ resource "helm_release" "arc_runner_set" {
               volumeMounts = concat([
                 { name = "work", mountPath = "/home/runner/_work" },
                 { name = "dind-sock", mountPath = "/var/run" },
-                { name = "dind-externals", mountPath = "/home/runner/externals" },
+                { name = "dind-externals", mountPath = "/home/runner/externals" }
+                ], each.value.host_storage != null ? [
+                { name = "ci-storage", mountPath = local.ci_storage_path }
+                ] : [
                 { name = "dind-docker", mountPath = "/var/lib/docker" }
-              ], each.value.host_storage != null ? [{ name = "ci-cache", mountPath = local.ci_cache_path }] : [])
+              ])
             },
             # Every platform starts dockerd the same way. The arm runners used
             # to pin docker:26-dind with iptables-legacy for xavier's L4T host
@@ -405,12 +452,15 @@ resource "helm_release" "arc_runner_set" {
             },
             each.value.dind_resources == null ? {} : { resources = each.value.dind_resources },
           )
-        ])
+        ]
         containers = [
           {
-            name    = "runner"
-            image   = "ghcr.io/actions/actions-runner:latest"
-            command = ["/home/runner/run.sh"]
+            name  = "runner"
+            image = "ghcr.io/actions/actions-runner:latest"
+            # dind has claimed its slot by now: its startup probe passed.
+            command = each.value.host_storage == null ? ["/home/runner/run.sh"] : [
+              "bash", "-c", "set -eu; slot=$(cat /var/run/ci-slot); export CI_CACHE_DIR=\"$slot/ci-cache\"; exec /home/runner/run.sh"
+            ]
             # The runner process and the job's non-docker steps (checkout,
             # git, node actions) peaked at 0.35GiB and under a core over a
             # fortnight. It had no resources at all before: invisible to the
@@ -430,12 +480,12 @@ resource "helm_release" "arc_runner_set" {
                 name  = "RUNNER_WAIT_FOR_DOCKER_IN_SECONDS"
                 value = "120"
               }
-            ], local.node_env, each.value.host_storage != null ? [{ name = "CI_CACHE_DIR", value = local.ci_cache_path }] : [])
+            ], local.node_env)
             volumeMounts = concat([
               { name = "work", mountPath = "/home/runner/_work" },
               { name = "dind-sock", mountPath = "/var/run" },
               { name = "dind-externals", mountPath = "/home/runner/externals" }
-            ], each.value.host_storage != null ? [{ name = "ci-cache", mountPath = local.ci_cache_path }] : [])
+            ], each.value.host_storage != null ? [{ name = "ci-storage", mountPath = local.ci_storage_path }] : [])
           }
         ]
         volumes = concat([
@@ -450,12 +500,8 @@ resource "helm_release" "arc_runner_set" {
             }
           }] : [],
           each.value.host_storage == null ? [] : [{
-            name     = "dind-docker"
-            hostPath = { path = "${each.value.host_storage.path}/docker", type = "DirectoryOrCreate" }
-          }],
-          each.value.host_storage == null ? [] : [{
-            name     = "ci-cache"
-            hostPath = { path = "${each.value.host_storage.path}/ci-cache", type = "DirectoryOrCreate" }
+            name     = "ci-storage"
+            hostPath = { path = each.value.host_storage.path, type = "DirectoryOrCreate" }
         }])
       }
     }
