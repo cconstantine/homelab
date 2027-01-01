@@ -144,9 +144,10 @@ FROM named n LEFT JOIN w ON w.pid = n.id
 GROUP BY n.name, n.done, n.s, n.e, n.model, n.mem, n.cpu, n.dmem, n.dcpu, n.conv ORDER BY n.s"""
 
 # What a seat can be doing or waiting for: (smelt.kind, column). First is what
-# counts when several happen at once, in WALL. smelt sends wait.slot, .pacing,
+# counts when several happen at once, in WALL: a compaction's span encloses its
+# model calls and their waits, so it comes after them. smelt sends wait.slot, .pacing,
 # .retry and .work only from the build that added them (2027-01).
-PARTS = [("inference", "Inference"), ("compaction", "Compaction"), ("wait.slot", "Model slot"), ("wait.pacing", "Pacing"), ("wait.retry", "Retry delay"),
+PARTS = [("inference", "Inference"), ("wait.slot", "Model slot"), ("wait.pacing", "Pacing"), ("wait.retry", "Retry delay"), ("compaction", "Compaction"),
          ("wait.room", "Cluster room"), ("wait.user", "You"), ("wait.parent", "Parent"), ("tool", "Tools"), ("command", "Command"),
          ("wait.child", "Child"), ("wait.work", "More work")]
 
