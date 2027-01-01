@@ -45,7 +45,7 @@ def targets(exprs, instant=False):
     ]
 
 
-def stat(title, exprs, x, y, w=4, unit="none", decimals=None, desc="", mappings=None, thresholds=None, instant=False, text="auto"):
+def stat(title, exprs, x, y, w=4, unit="none", decimals=None, desc="", mappings=None, thresholds=None, instant=False, text="auto", low=None):
     return {
         "type": "stat", "id": new_id(), "title": title, "description": desc, "datasource": DS,
         "gridPos": {"h": 4, "w": w, "x": x, "y": y},
@@ -56,6 +56,7 @@ def stat(title, exprs, x, y, w=4, unit="none", decimals=None, desc="", mappings=
         "fieldConfig": {
             "defaults": {
                 "unit": unit, **({} if decimals is None else {"decimals": decimals}),
+                **({} if low is None else {"min": low}),
                 "mappings": mappings or [], "color": {"mode": "thresholds"},
                 "thresholds": thresholds or steps(("green", None)), "custom": {},
             },
@@ -155,8 +156,10 @@ def overview(y):
 # --- A server's node and its GPU ---------------------------------------------
 def hardware(server, x0, y):
     """The whole node's, whoever is using it. The pod's host IP joins it to the exporters."""
+    # `>= bool 0` makes `up` always 1: this only finds the node, and a failed
+    # scrape's 0 would otherwise multiply the GPU's numbers to zero.
     host = (f'max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () '
-            f'max by (pod, namespace) (label_replace(label_replace(up{{{server}}}, "pod", "$1", "kubernetes_pod_name", "(.+)"), '
+            f'max by (pod, namespace) (label_replace(label_replace(up{{{server}}} >= bool 0, "pod", "$1", "kubernetes_pod_name", "(.+)"), '
             f'"namespace", "$1", "kubernetes_namespace", "(.+)")))')
 
     def on_host(expr):
@@ -187,9 +190,9 @@ def disk_cache(s, y):
 
     waits = "Other requests wait meanwhile."
     return [
-        stat("Disk cache: size", [("size", f"max({m('bytes')}{{{s}}})")], 0, y, unit="bytes", decimals=1,
+        stat("Disk cache: size", [("size", f"max({m('bytes')}{{{s}}})")], 0, y, unit="bytes", decimals=1, low=0,
              desc="Prompts dropped from the RAM cache and kept on disk. 0 when the server runs without --cache-disk."),
-        stat("Disk cache: prompts held", [("prompts", f"max({m('files')}{{{s}}})")], 4, y, decimals=0),
+        stat("Disk cache: prompts held", [("prompts", f"max({m('files')}{{{s}}})")], 4, y, decimals=0, low=0),
         stat("Disk cache: loaded (time range)", [("prompts", ranged("loads_total"))], 8, y, decimals=0, instant=True,
              desc="Prompts read back instead of being processed again: what the disk cache is for. Near 0 while saves grow means it isn't paying off."),
         stat("Disk cache: saved (time range)", [("prompts", ranged("saves_total"))], 12, y, decimals=0, instant=True,

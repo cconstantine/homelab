@@ -1569,6 +1569,7 @@
         "defaults": {
           "unit": "bytes",
           "decimals": 1,
+          "min": 0,
           "mappings": [],
           "color": {
             "mode": "thresholds"
@@ -1633,6 +1634,7 @@
         "defaults": {
           "unit": "none",
           "decimals": 0,
+          "min": 0,
           "mappings": [],
           "color": {
             "mode": "thresholds"
@@ -2189,7 +2191,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "label_replace(node_drm_gpu_busy_percent, \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$llama\"}, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
+          "expr": "label_replace(node_drm_gpu_busy_percent, \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$llama\"} >= bool 0, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
           "legendFormat": "busy: {{card}}",
           "instant": false,
           "range": true
@@ -2200,7 +2202,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "label_replace(100 * gpu_utilization, \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$llama\"}, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
+          "expr": "label_replace(100 * gpu_utilization, \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$llama\"} >= bool 0, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
           "legendFormat": "busy: {{gpu}}",
           "instant": false,
           "range": true
@@ -2211,7 +2213,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "label_replace(100 * node_drm_memory_vram_used_bytes / (node_drm_memory_vram_size_bytes > 0), \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$llama\"}, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
+          "expr": "label_replace(100 * node_drm_memory_vram_used_bytes / (node_drm_memory_vram_size_bytes > 0), \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$llama\"} >= bool 0, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
           "legendFormat": "VRAM: {{card}}",
           "instant": false,
           "range": true
@@ -2222,7 +2224,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "label_replace(100 * gpu_memory_used_bytes / gpu_memory_total_bytes, \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$llama\"}, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
+          "expr": "label_replace(100 * gpu_memory_used_bytes / gpu_memory_total_bytes, \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$llama\"} >= bool 0, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
           "legendFormat": "VRAM: {{gpu}}",
           "instant": false,
           "range": true
@@ -2300,7 +2302,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "label_replace(100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))), \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$llama\"}, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
+          "expr": "label_replace(100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))), \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$llama\"} >= bool 0, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
           "legendFormat": "CPU busy",
           "instant": false,
           "range": true
@@ -2311,7 +2313,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "label_replace(100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes), \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$llama\"}, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
+          "expr": "label_replace(100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes), \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$llama\"} >= bool 0, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
           "legendFormat": "RAM used",
           "instant": false,
           "range": true
@@ -3524,7 +3526,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "label_replace(node_drm_gpu_busy_percent, \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$strata\"}, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
+          "expr": "label_replace(node_drm_gpu_busy_percent, \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$strata\"} >= bool 0, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
           "legendFormat": "busy: {{card}}",
           "instant": false,
           "range": true
@@ -3535,7 +3537,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "label_replace(100 * gpu_utilization, \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$strata\"}, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
+          "expr": "label_replace(100 * gpu_utilization, \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$strata\"} >= bool 0, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
           "legendFormat": "busy: {{gpu}}",
           "instant": false,
           "range": true
@@ -3546,7 +3548,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "label_replace(100 * node_drm_memory_vram_used_bytes / (node_drm_memory_vram_size_bytes > 0), \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$strata\"}, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
+          "expr": "label_replace(100 * node_drm_memory_vram_used_bytes / (node_drm_memory_vram_size_bytes > 0), \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$strata\"} >= bool 0, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
           "legendFormat": "VRAM: {{card}}",
           "instant": false,
           "range": true
@@ -3557,7 +3559,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "label_replace(100 * gpu_memory_used_bytes / gpu_memory_total_bytes, \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$strata\"}, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
+          "expr": "label_replace(100 * gpu_memory_used_bytes / gpu_memory_total_bytes, \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$strata\"} >= bool 0, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
           "legendFormat": "VRAM: {{gpu}}",
           "instant": false,
           "range": true
@@ -3635,7 +3637,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "label_replace(100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))), \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$strata\"}, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
+          "expr": "label_replace(100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))), \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$strata\"} >= bool 0, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
           "legendFormat": "CPU busy",
           "instant": false,
           "range": true
@@ -3646,7 +3648,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "label_replace(100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes), \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$strata\"}, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
+          "expr": "label_replace(100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes), \"host_ip\", \"$1\", \"instance\", \"([^:]+):.*\") * on (host_ip) group_left () max by (host_ip) (kube_pod_info * on (pod, namespace) group_left () max by (pod, namespace) (label_replace(label_replace(up{name=\"$strata\"} >= bool 0, \"pod\", \"$1\", \"kubernetes_pod_name\", \"(.+)\"), \"namespace\", \"$1\", \"kubernetes_namespace\", \"(.+)\")))",
           "legendFormat": "RAM used",
           "instant": false,
           "range": true
