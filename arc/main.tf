@@ -119,13 +119,17 @@ locals {
       # Requests cover that and dockerd; the limits leave room for the page
       # cache. The builds average 2-3.5 cores and most tests about one, and
       # there's no CPU limit, so the CPU requests are only a floor.
+      # Up to 8 small and 7 medium (2027-01-01; was 5 each): with the first
+      # run's five of each going, the nodes had CPU and memory left to reserve
+      # for about that many more. Keep each max at 10 or under: nested_dockerd
+      # has 10 slots per node.
       # Each dir is inside smelt-amd64's, so on homelab it's on the same bind
       # mount and needs nothing set up by hand.
       "smelt-amd64-small" = {
         platform = "amd64"
         nodes    = ["homelab", "system76", "cachyos-x8664", "framework", "ryzen"]
         avoid    = ["ryzen"]
-        max      = 5
+        max      = 8
         dir      = "/var/lib/arc-runner-smelt/small"
         resources = {
           requests = { cpu = "1", memory = "2Gi" }
@@ -136,7 +140,7 @@ locals {
         platform = "amd64"
         nodes    = ["homelab", "system76", "cachyos-x8664", "framework", "ryzen"]
         avoid    = ["ryzen"]
-        max      = 5
+        max      = 7
         dir      = "/var/lib/arc-runner-smelt/medium"
         resources = {
           requests = { cpu = "2", memory = "6Gi" }
