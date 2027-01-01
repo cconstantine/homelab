@@ -56,7 +56,7 @@ p.append(shared(SOURCE, "Trace $trace", "SUMMARY", "stat", gp(0, y, 24, 4),
                  by_name("Failed commands", thresholds=thr(("text", None), (YELLOW, 1))), by_name("Output tokens", unit="short"), by_name("Cost", unit="currencyUSD", decimals=2)])); y += 4
 
 WORK = (("model", BLUE), ("tool", YELLOW), ("compaction", MAGENTA), ("waiting on a child", "#3d4147"),
-        ("waiting on its parent", PINK), ("waiting on you", RED), ("waiting for room", GREY))
+        ("waiting on its parent", PINK), ("waiting on you", RED), ("waiting for room", GREY), ("waiting to call the model", "#6b8fb3"), ("waiting for more work", "#5c5648"))
 # A command's state is its kind, any name the agent chose: colour the usual ones
 # by how they start (label, pattern, colour). The rest get the threshold colour.
 KINDS = (("test", "test", ORANGE), ("build", "build", GREEN), ("wait (CI or other)", "wait|ci[-_]wait", VIOLET),
@@ -88,9 +88,28 @@ p.append(shared(SOURCE, "Flame graph: where the time went", "FLAME", "flamegraph
                "The same time added up: seat, then kind of work, then the model, command kind, tool or wait, and under a command kind the commands themselves. Width is time. Click a block to focus on it. Waiting on a child is that child's own time seen from its parent, so the total is more than the time worked.",
                {}, {"unit": "ns"}))
 y += 8
+PART_COLOURS = {"Inference": BLUE, "Compaction": MAGENTA, "Model slot": "#6b8fb3", "Pacing": VIOLET, "Retry delay": "#b9a6ff", "Cluster room": GREY, "You": RED,
+                "Parent": PINK, "Tools": YELLOW, "Command": ORANGE, "Child": "#3d4147", "More work": "#5c5648", "Not recorded": "#22252b"}
+ORDER = "When several things happen at once, the first of these counts: " + ", ".join(n.lower() for _, n in q.PARTS) + "."
+WAITED = " Model slot is waiting for the provider to have room, pacing is staying inside a Claude usage limit, parent is its answer to a question, and more work is idle until the parent's next message. smelt records those three and retry delays only from 2027-01; before that they are under Not recorded."
+p.append(shared(SOURCE, "What each conversation was waiting for", "WALL", "barchart", gp(0, y, 24, 10),
+               "Each seat's life from start to finish, every moment under one heading, so a bar is exactly its wall-clock time. " + ORDER + WAITED,
+               {"orientation": "horizontal", "stacking": "normal", "showValue": "never", "xField": "Seat", "barWidth": 0.8, "groupWidth": 0.7, "fullHighlight": False,
+                "legend": {"showLegend": True, "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi", "sort": "desc", "hideZeros": True}},
+               {"unit": "ms", "decimals": 1, "color": {"mode": "fixed"}, "custom": {"fillOpacity": 90, "lineWidth": 0}},
+               [by_name(n, color={"mode": "fixed", "fixedColor": c}) for n, c in PART_COLOURS.items()],
+               then=[{"id": "organize", "options": {"excludeByName": {"Wall clock": True}}}]))
+y += 10
+p.append(table("What each conversation was waiting for: adds up to its wall-clock time", "WALL", gp(0, y, 24, 12), "The bars above as numbers. " + ORDER + WAITED,
+               [*units("ms", "Wall clock", *PART_COLOURS, decimals=1, custom__minWidth=80), by_name("Seat", custom__minWidth=130)]))
+y += 12
+p.append(table("Time each conversation spent on each component: overlaps count in full", "TOTALS", gp(0, y, 24, 12),
+               "Every piece of work or waiting at its full length, so together they can exceed the wall-clock time: commands run side by side, and while the model works." + WAITED,
+               [*units("ms", "All together", *PART_COLOURS, decimals=1, custom__minWidth=80), by_name("Seat", custom__minWidth=130)]))
+y += 12
 p.append(table("Seats", "SEATS", gp(0, y, 24, 8),
                "Each agent that worked on the ticket. Length is start to end, or to its latest work if still running. Sandbox and Docker are the CPU and memory it reserved. Click a conversation to open it in smelt, or to show its log lines below.",
-               [by_name("Status", mappings=DONE, custom__cellOptions={"type": "color-text"}), *units("ms", "Length", "Model", "Commands", "Tools", "Waiting", decimals=1),
+               [by_name("Status", mappings=DONE, custom__cellOptions={"type": "color-text"}), *units("ms", "Length", decimals=1),
                 by_name("Tokens out", unit="short"), by_name("Cost", unit="currencyUSD", decimals=2), by_name("Sandbox", custom__minWidth=115), by_name("Docker", custom__minWidth=110), by_name("Seat", custom__minWidth=130), by_name("Started", custom__minWidth=175), by_name("Model name", custom__minWidth=130),
                 by_name("Conversation", unit="string", custom__minWidth=100, links=[
                     {"title": "Open in smelt", "url": "https://smelt.constantlee.us/conversation/${__value.raw}", "targetBlank": True},

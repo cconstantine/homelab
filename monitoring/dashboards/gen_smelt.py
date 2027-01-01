@@ -65,11 +65,11 @@ p.append(graph("Where agents' time goes",
                [prom(spans("inference|command|tool|compaction", "latency_sum", "$__interval", "span_name", "smelt-agent") + " / 3600", "{{span_name}}", interval="1h")],
                gp(0, y, 12, 9), "Hours of work by kind, all agents added together: inference is model calls, command includes waiting on CI. Time counts in the hour the work ended. Parts can overlap: a command can run in the background while the model works. Waiting is in the next panel. Starts 2026-12-27.",
                unit="suffix: h", decimals=1, bars=True, stack=True, overrides=WORK))
-WAITS = [colour("wait.child", BLUE, "on a child"), colour("wait.parent", ORANGE, "on its parent"),
+WAITS = [colour("wait.parent", ORANGE, "on its parent"), colour("wait.slot", BLUE, "for a model slot"), colour("wait.pacing", "#9887ef", "pacing for a usage limit"), colour("wait.retry", MAGENTA, "before a retry"),
          colour("wait.user", AQUA, "on you"), colour("wait.room", YELLOW, "for cluster room")]
 p.append(graph("What agents wait for",
-               [traceql(f'{{{AGENT} && span.smelt.kind=~"wait.*"}} | sum_over_time(span:duration) by (span.smelt.kind)', metricsQueryType="range", step="1h")],
-               gp(12, y, 12, 9), "Time seats sat idle until something woke them: a child's message or report, their parent's or your answer, or room on the cluster for a sandbox. Not extra work: while a seat waits on a child, the child's own work is in the panel to the left. Time counts in the hour the wait began, once it has ended. Waiting on CI is a command; waiting for a model slot is under Turns waiting." + SHORT,
+               [traceql(f'{{{AGENT} && span.smelt.kind=~"wait.*" && span.smelt.kind !~ "wait.child|wait.work"}} | sum_over_time(span:duration) by (span.smelt.kind)', metricsQueryType="range", step="1h")],
+               gp(12, y, 12, 9), "Time seats were held up by something other than work: their parent's or your answer, room on the cluster for a sandbox, and, from 2027-01, a free model slot, pacing for a usage limit or the delay before a retry. Left out: commands, which are work (panel to the left), and idling until a child reports or the parent sends more, when the work is in another conversation. A ticket's own dashboard breaks each conversation's whole time down. Time counts in the hour the wait began, once it has ended." + SHORT,
                unit="s", bars=True, stack=True, overrides=WAITS, legend=True, ds=TEMPO))
 y += 9
 p.append(bars("Command time by kind", kind_sum('span.smelt.kind="command"', "sum_over_time(span:duration)", "span.smelt.command_kind"),

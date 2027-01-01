@@ -596,10 +596,20 @@
                   "color": "#8e8e8e",
                   "index": 6
                 },
+                "waiting to call the model": {
+                  "text": "waiting to call the model",
+                  "color": "#6b8fb3",
+                  "index": 7
+                },
+                "waiting for more work": {
+                  "text": "waiting for more work",
+                  "color": "#5c5648",
+                  "index": 8
+                },
                 "idle": {
                   "text": "idle",
                   "color": "transparent",
-                  "index": 7
+                  "index": 9
                 }
               }
             },
@@ -711,7 +721,7 @@
       },
       "options": {
         "mode": "html",
-        "content": "<div><b>Seat:</b>&ensp;<span style=\"color:#338ced\">&#9632;</span>&nbsp;model&ensp; <span style=\"color:#d28e05\">&#9632;</span>&nbsp;tool&ensp; <span style=\"color:#e24d8b\">&#9632;</span>&nbsp;compaction&ensp; <span style=\"color:#3d4147\">&#9632;</span>&nbsp;waiting&nbsp;on&nbsp;a&nbsp;child&ensp; <span style=\"color:#ee7fac\">&#9632;</span>&nbsp;waiting&nbsp;on&nbsp;its&nbsp;parent&ensp; <span style=\"color:#dc3c3d\">&#9632;</span>&nbsp;waiting&nbsp;on&nbsp;you&ensp; <span style=\"color:#8e8e8e\">&#9632;</span>&nbsp;waiting&nbsp;for&nbsp;room&emsp; <b>Commands:</b>&ensp;<span style=\"color:#e76624\">&#9632;</span>&nbsp;test&ensp; <span style=\"color:#0aac23\">&#9632;</span>&nbsp;build&ensp; <span style=\"color:#9887ef\">&#9632;</span>&nbsp;wait&nbsp;(CI&nbsp;or&nbsp;other)&ensp; <span style=\"color:#a08a6b\">&#9632;</span>&nbsp;untagged&ensp; <span style=\"color:#00a888\">&#9632;</span>&nbsp;any&nbsp;other&nbsp;kind&nbsp;(hover&nbsp;for&nbsp;its&nbsp;name)</div>"
+        "content": "<div><b>Seat:</b>&ensp;<span style=\"color:#338ced\">&#9632;</span>&nbsp;model&ensp; <span style=\"color:#d28e05\">&#9632;</span>&nbsp;tool&ensp; <span style=\"color:#e24d8b\">&#9632;</span>&nbsp;compaction&ensp; <span style=\"color:#3d4147\">&#9632;</span>&nbsp;waiting&nbsp;on&nbsp;a&nbsp;child&ensp; <span style=\"color:#ee7fac\">&#9632;</span>&nbsp;waiting&nbsp;on&nbsp;its&nbsp;parent&ensp; <span style=\"color:#dc3c3d\">&#9632;</span>&nbsp;waiting&nbsp;on&nbsp;you&ensp; <span style=\"color:#8e8e8e\">&#9632;</span>&nbsp;waiting&nbsp;for&nbsp;room&ensp; <span style=\"color:#6b8fb3\">&#9632;</span>&nbsp;waiting&nbsp;to&nbsp;call&nbsp;the&nbsp;model&ensp; <span style=\"color:#5c5648\">&#9632;</span>&nbsp;waiting&nbsp;for&nbsp;more&nbsp;work&emsp; <b>Commands:</b>&ensp;<span style=\"color:#e76624\">&#9632;</span>&nbsp;test&ensp; <span style=\"color:#0aac23\">&#9632;</span>&nbsp;build&ensp; <span style=\"color:#9887ef\">&#9632;</span>&nbsp;wait&nbsp;(CI&nbsp;or&nbsp;other)&ensp; <span style=\"color:#a08a6b\">&#9632;</span>&nbsp;untagged&ensp; <span style=\"color:#00a888\">&#9632;</span>&nbsp;any&nbsp;other&nbsp;kind&nbsp;(hover&nbsp;for&nbsp;its&nbsp;name)</div>"
       }
     },
     {
@@ -757,8 +767,962 @@
       ]
     },
     {
-      "type": "table",
+      "type": "barchart",
       "id": 10,
+      "title": "What each conversation was waiting for",
+      "description": "Each seat's life from start to finish, every moment under one heading, so a bar is exactly its wall-clock time. When several things happen at once, the first of these counts: inference, compaction, model slot, pacing, retry delay, cluster room, you, parent, tools, command, child, more work. Model slot is waiting for the provider to have room, pacing is staying inside a Claude usage limit, parent is its answer to a question, and more work is idle until the parent's next message. smelt records those three and retry delays only from 2027-01; before that they are under Not recorded.",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 1,
+          "withTransforms": false
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "stacking": "normal",
+        "showValue": "never",
+        "xField": "Seat",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "fullHighlight": false,
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": true
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed"
+          },
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Inference"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Compaction"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Model slot"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#6b8fb3"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pacing"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Retry delay"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#b9a6ff"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cluster room"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "You"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#dc3c3d"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Parent"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ee7fac"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tools"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Command"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Child"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3d4147"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "More work"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5c5648"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Not recorded"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#22252b"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "WALL"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Wall clock": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": 11,
+      "title": "What each conversation was waiting for: adds up to its wall-clock time",
+      "description": "The bars above as numbers. When several things happen at once, the first of these counts: inference, compaction, model slot, pacing, retry delay, cluster room, you, parent, tools, command, child, more work. Model slot is waiting for the provider to have room, pacing is staying inside a Claude usage limit, parent is its answer to a question, and more work is idle until the parent's next message. smelt records those three and retry delays only from 2027-01; before that they are under Not recorded.",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 1,
+          "withTransforms": false
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "minWidth": 88
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Wall clock"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Inference"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Compaction"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Model slot"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pacing"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Retry delay"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cluster room"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "You"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Parent"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tools"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Command"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Child"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "More work"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Not recorded"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Seat"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 130
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "WALL"
+          }
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": 12,
+      "title": "Time each conversation spent on each component: overlaps count in full",
+      "description": "Every piece of work or waiting at its full length, so together they can exceed the wall-clock time: commands run side by side, and while the model works. Model slot is waiting for the provider to have room, pacing is staying inside a Claude usage limit, parent is its answer to a question, and more work is idle until the parent's next message. smelt records those three and retry delays only from 2027-01; before that they are under Not recorded.",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 55,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 1,
+          "withTransforms": false
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "minWidth": 88
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "All together"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Inference"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Compaction"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Model slot"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pacing"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Retry delay"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cluster room"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "You"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Parent"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tools"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Command"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Child"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "More work"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Not recorded"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Seat"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 130
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "filterByRefId",
+          "options": {
+            "include": "TOTALS"
+          }
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": 13,
       "title": "Seats",
       "description": "Each agent that worked on the ticket. Length is start to end, or to its latest work if still running. Sandbox and Docker are the CPU and memory it reserved. Click a conversation to open it in smelt, or to show its log lines below.",
       "datasource": {
@@ -767,7 +1731,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 33,
+        "y": 67,
         "w": 24,
         "h": 8
       },
@@ -842,70 +1806,6 @@
             "matcher": {
               "id": "byName",
               "options": "Length"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "ms"
-              },
-              {
-                "id": "decimals",
-                "value": 1
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Model"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "ms"
-              },
-              {
-                "id": "decimals",
-                "value": 1
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Commands"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "ms"
-              },
-              {
-                "id": "decimals",
-                "value": 1
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Tools"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "ms"
-              },
-              {
-                "id": "decimals",
-                "value": 1
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Waiting"
             },
             "properties": [
               {
@@ -1049,7 +1949,7 @@
     },
     {
       "type": "table",
-      "id": 11,
+      "id": 14,
       "title": "Longest steps",
       "description": "The 25 longest single steps: the first place to look for lost time.",
       "datasource": {
@@ -1058,7 +1958,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 41,
+        "y": 75,
         "w": 24,
         "h": 9
       },
@@ -1170,7 +2070,7 @@
     },
     {
       "type": "table",
-      "id": 12,
+      "id": 15,
       "title": "Commands",
       "description": "Every command, newest first. Length runs to its finished notice. Command is what ran, with the secrets smelt recognised taken out; it is blank before 2026-12-31. Hover a cell to open it in full.",
       "datasource": {
@@ -1179,7 +2079,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 50,
+        "y": 84,
         "w": 24,
         "h": 10
       },
@@ -1331,7 +2231,7 @@
     },
     {
       "type": "table",
-      "id": 13,
+      "id": 16,
       "title": "Commands by kind",
       "description": "The kind is what the agent called it; untagged means it gave none.",
       "datasource": {
@@ -1340,7 +2240,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 60,
+        "y": 94,
         "w": 12,
         "h": 8
       },
@@ -1448,7 +2348,7 @@
     },
     {
       "type": "table",
-      "id": 14,
+      "id": 17,
       "title": "Tools",
       "description": "Calls and time per tool. run_command is only the call that starts a command; the command's own time is to the left.",
       "datasource": {
@@ -1457,7 +2357,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 60,
+        "y": 94,
         "w": 12,
         "h": 8
       },
@@ -1541,7 +2441,7 @@
     },
     {
       "type": "table",
-      "id": 15,
+      "id": 18,
       "title": "Models",
       "description": "New input is tokens the model had to read afresh; cached input it had read before.",
       "datasource": {
@@ -1550,7 +2450,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 68,
+        "y": 102,
         "w": 24,
         "h": 5
       },
@@ -1723,7 +2623,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 73,
+        "y": 107,
         "w": 24,
         "h": 16
       },
@@ -1744,7 +2644,7 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS own_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, own_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\n, t AS (\n  SELECT MIN(done) AS done, MIN(s) AS s, MAX(e) AS e, COUNT(*) AS n, SUM(IF(persona = 'code-reviewer', 1, 0)) AS reviews FROM named\n)\nSELECT\n  IF(MIN(t.done) = 1, 'Finished', 'Running') AS `Status`,\n  CAST(FROM_UNIXTIME(MIN(t.s) / 1000) AS DATETIME) AS `Started`,\n  MIN(t.e) - MIN(t.s) AS `Elapsed`,\n  MIN(t.n) AS `Seats`,\n  MIN(t.reviews) AS `Reviews`,\n  SUM(IF(op = 'inference', d, 0)) AS `Model time`,\n  SUM(IF(op = 'command', d, 0)) AS `Command time`,\n  SUM(IF(cmd LIKE 'ci-wait%' OR cmd LIKE 'ci_wait%' OR txt LIKE '%scripts/ci-wait %', d, 0)) AS `CI wait`,\n  SUM(IF(op = 'command' AND code NOT IN ('', '0'), 1, 0)) AS `Failed commands`,\n  SUM(IF(op = 'inference', 1, 0)) AS `Model calls`,\n  SUM(CAST(tout AS DOUBLE)) AS `Output tokens`,\n  NULLIF(SUM(CAST(cost AS DOUBLE)), 0) AS `Cost`\nFROM t LEFT JOIN w ON TRUE"
+          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS owseat_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, owseat_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s, named.e AS seat_e FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\n, t AS (\n  SELECT MIN(done) AS done, MIN(s) AS s, MAX(e) AS e, COUNT(*) AS n, SUM(IF(persona = 'code-reviewer', 1, 0)) AS reviews FROM named\n)\nSELECT\n  IF(MIN(t.done) = 1, 'Finished', 'Running') AS `Status`,\n  CAST(FROM_UNIXTIME(MIN(t.s) / 1000) AS DATETIME) AS `Started`,\n  MIN(t.e) - MIN(t.s) AS `Elapsed`,\n  MIN(t.n) AS `Seats`,\n  MIN(t.reviews) AS `Reviews`,\n  SUM(IF(op = 'inference', d, 0)) AS `Model time`,\n  SUM(IF(op = 'command', d, 0)) AS `Command time`,\n  SUM(IF(cmd LIKE 'ci-wait%' OR cmd LIKE 'ci_wait%' OR txt LIKE '%scripts/ci-wait %', d, 0)) AS `CI wait`,\n  SUM(IF(op = 'command' AND code NOT IN ('', '0'), 1, 0)) AS `Failed commands`,\n  SUM(IF(op = 'inference', 1, 0)) AS `Model calls`,\n  SUM(CAST(tout AS DOUBLE)) AS `Output tokens`,\n  NULLIF(SUM(CAST(cost AS DOUBLE)), 0) AS `Cost`\nFROM t LEFT JOIN w ON TRUE"
         },
         {
           "refId": "TIMELINE",
@@ -1753,7 +2653,7 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS own_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, own_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\n, lane AS (\n  SELECT CONCAT(seat, IF(op = 'command', ' · commands', '')) AS lane, seat_s, s, e,\n    CASE WHEN op = 'inference' THEN 'model'\n      WHEN op = 'command' THEN cmd\n      WHEN op = 'wait' THEN CASE kind WHEN 'wait.child' THEN 'waiting on a child' WHEN 'wait.parent' THEN 'waiting on its parent'\n        WHEN 'wait.user' THEN 'waiting on you' ELSE 'waiting for room' END\n      ELSE op END AS state\n  FROM w\n), run AS (\n  SELECT lane.*, MAX(e) OVER (PARTITION BY lane ORDER BY s ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS upto,\n    LEAD(s) OVER (PARTITION BY lane ORDER BY s) AS nxt\n  FROM lane\n), pts AS (\n  SELECT IF(l = 0, s, upto) AS t, lane, seat_s, IF(l = 0, state, 'idle') AS state\n  FROM run JOIN lv ON l = 0 OR (l = 1 AND (nxt IS NULL OR nxt > upto))\n)\nSELECT CAST(t AS SIGNED) AS t, lane, state FROM pts ORDER BY seat_s, lane, t"
+          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS owseat_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, owseat_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s, named.e AS seat_e FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\n, lane AS (\n  SELECT CONCAT(seat, IF(op = 'command', ' · commands', '')) AS lane, seat_s, s, e,\n    CASE WHEN op = 'inference' THEN 'model'\n      WHEN op = 'command' THEN cmd\n      WHEN op = 'wait' THEN CASE kind WHEN 'wait.child' THEN 'waiting on a child' WHEN 'wait.parent' THEN 'waiting on its parent'\n        WHEN 'wait.user' THEN 'waiting on you' WHEN 'wait.room' THEN 'waiting for room'\n        WHEN 'wait.work' THEN 'waiting for more work' ELSE 'waiting to call the model' END\n      ELSE op END AS state\n  FROM w\n), run AS (\n  SELECT lane.*, MAX(e) OVER (PARTITION BY lane ORDER BY s ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS upto,\n    LEAD(s) OVER (PARTITION BY lane ORDER BY s) AS nxt\n  FROM lane\n), pts AS (\n  SELECT IF(l = 0, s, upto) AS t, lane, seat_s, IF(l = 0, state, 'idle') AS state\n  FROM run JOIN lv ON l = 0 OR (l = 1 AND (nxt IS NULL OR nxt > upto))\n)\nSELECT CAST(t AS SIGNED) AS t, lane, state FROM pts ORDER BY seat_s, lane, t"
         },
         {
           "refId": "FLAME",
@@ -1762,7 +2662,7 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS own_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, own_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\n, leaf AS (\n  SELECT seat, seat_s,\n    CASE WHEN op = 'inference' THEN 'model calls' WHEN op = 'command' THEN 'commands' WHEN op = 'tool' THEN 'tools'\n      WHEN op = 'wait' THEN 'waiting' ELSE op END AS grp,\n    CASE WHEN op = 'inference' THEN model WHEN op = 'command' THEN cmd WHEN op = 'tool' THEN tool\n      WHEN op = 'wait' THEN REPLACE(kind, 'wait.', 'on ') ELSE 'compaction' END AS detail,\n    IF(op = 'command', SUBSTRING(REPLACE(txt, '\n', ' '), 1, 200), '') AS line, SUM(d) AS v\n  FROM w GROUP BY 1, 2, 3, 4, 5\n), rnk AS (\n  SELECT leaf.*, DENSE_RANK() OVER (ORDER BY seat_s, seat) AS r FROM leaf\n), node AS (\n  SELECT l AS level, IF(l > 0, r, 0) AS r, IF(l > 1, grp, '') AS g, IF(l > 2, detail, '') AS x, IF(l > 3, line, '') AS c,\n    MAX(CASE l WHEN 0 THEN 'all seats' WHEN 1 THEN seat WHEN 2 THEN grp WHEN 3 THEN detail ELSE line END) AS label,\n    SUM(v) AS value, SUM(IF(l = IF(line = '', 3, 4), v, 0)) AS self\n  FROM rnk JOIN lv ON l < 4 OR line <> '' GROUP BY 1, 2, 3, 4, 5\n)\nSELECT level, value * 1000000 AS value, self * 1000000 AS self, label FROM node ORDER BY r, g, x, level, c"
+          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS owseat_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, owseat_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s, named.e AS seat_e FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\n, leaf AS (\n  SELECT seat, seat_s,\n    CASE WHEN op = 'inference' THEN 'model calls' WHEN op = 'command' THEN 'commands' WHEN op = 'tool' THEN 'tools'\n      WHEN op = 'wait' THEN 'waiting' ELSE op END AS grp,\n    CASE WHEN op = 'inference' THEN model WHEN op = 'command' THEN cmd WHEN op = 'tool' THEN tool\n      WHEN op = 'wait' THEN REPLACE(kind, 'wait.', 'on ') ELSE 'compaction' END AS detail,\n    IF(op = 'command', SUBSTRING(REPLACE(txt, '\n', ' '), 1, 200), '') AS line, SUM(d) AS v\n  FROM w GROUP BY 1, 2, 3, 4, 5\n), rnk AS (\n  SELECT leaf.*, DENSE_RANK() OVER (ORDER BY seat_s, seat) AS r FROM leaf\n), node AS (\n  SELECT l AS level, IF(l > 0, r, 0) AS r, IF(l > 1, grp, '') AS g, IF(l > 2, detail, '') AS x, IF(l > 3, line, '') AS c,\n    MAX(CASE l WHEN 0 THEN 'all seats' WHEN 1 THEN seat WHEN 2 THEN grp WHEN 3 THEN detail ELSE line END) AS label,\n    SUM(v) AS value, SUM(IF(l = IF(line = '', 3, 4), v, 0)) AS self\n  FROM rnk JOIN lv ON l < 4 OR line <> '' GROUP BY 1, 2, 3, 4, 5\n)\nSELECT level, value * 1000000 AS value, self * 1000000 AS self, label FROM node ORDER BY r, g, x, level, c"
         },
         {
           "refId": "SEATS",
@@ -1771,7 +2671,25 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS own_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, own_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\nSELECT n.name AS `Seat`, IF(n.done = 1, 'finished', 'running') AS `Status`, CAST(FROM_UNIXTIME(n.s / 1000) AS DATETIME) AS `Started`,\n  n.e - n.s AS `Length`,\n  SUM(IF(w.op = 'inference', w.d, 0)) AS `Model`, NULLIF(SUM(IF(w.op = 'command', w.d, 0)), 0) AS `Commands`,\n  SUM(IF(w.op = 'tool', w.d, 0)) AS `Tools`, NULLIF(SUM(IF(w.op = 'wait', w.d, 0)), 0) AS `Waiting`,\n  SUM(IF(w.op = 'inference', 1, 0)) AS `Calls`, SUM(CAST(w.tout AS DOUBLE)) AS `Tokens out`, NULLIF(SUM(CAST(w.cost AS DOUBLE)), 0) AS `Cost`,\n  SUM(IF(w.op = 'compaction', 1, 0)) AS `Compacted`,\n  n.model AS `Model name`, IF(n.mem = '', '', CONCAT(n.cpu, ' / ', n.mem)) AS `Sandbox`,\n  IF(n.dmem = '', '', CONCAT(n.dcpu, ' / ', n.dmem)) AS `Docker`, n.conv AS `Conversation`\nFROM named n LEFT JOIN w ON w.pid = n.id\nGROUP BY n.name, n.done, n.s, n.e, n.model, n.mem, n.cpu, n.dmem, n.dcpu, n.conv ORDER BY n.s"
+          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS owseat_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, owseat_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s, named.e AS seat_e FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\nSELECT n.name AS `Seat`, IF(n.done = 1, 'finished', 'running') AS `Status`, CAST(FROM_UNIXTIME(n.s / 1000) AS DATETIME) AS `Started`,\n  n.e - n.s AS `Length`,\n  SUM(IF(w.op = 'inference', 1, 0)) AS `Calls`, SUM(CAST(w.tout AS DOUBLE)) AS `Tokens out`, NULLIF(SUM(CAST(w.cost AS DOUBLE)), 0) AS `Cost`,\n  SUM(IF(w.op = 'compaction', 1, 0)) AS `Compacted`,\n  n.model AS `Model name`, IF(n.mem = '', '', CONCAT(n.cpu, ' / ', n.mem)) AS `Sandbox`,\n  IF(n.dmem = '', '', CONCAT(n.dcpu, ' / ', n.dmem)) AS `Docker`, n.conv AS `Conversation`\nFROM named n LEFT JOIN w ON w.pid = n.id\nGROUP BY n.name, n.done, n.s, n.e, n.model, n.mem, n.cpu, n.dmem, n.dcpu, n.conv ORDER BY n.s"
+        },
+        {
+          "refId": "WALL",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "sql",
+          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS owseat_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, owseat_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s, named.e AS seat_e FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\n, ev AS (\n  SELECT pid, id, l, IF(l = 0, s, IF(e > seat_e, seat_e, e)) AS t,\n    IF(l = 0, 1, -1) * CASE kind WHEN 'inference' THEN 204800000000000 WHEN 'compaction' THEN 10240000000000 WHEN 'wait.slot' THEN 512000000000 WHEN 'wait.pacing' THEN 25600000000 WHEN 'wait.retry' THEN 1280000000 WHEN 'wait.room' THEN 64000000 WHEN 'wait.user' THEN 3200000 WHEN 'wait.parent' THEN 160000 WHEN 'tool' THEN 8000 WHEN 'command' THEN 400 WHEN 'wait.child' THEN 20 WHEN 'wait.work' THEN 1 ELSE 0 END AS v, seat, seat_s, seat_e\n  FROM w JOIN lv ON l < 2\n), run AS (\n  SELECT seat, seat_s, seat_e, LEAD(t) OVER (PARTITION BY pid ORDER BY t, id, l) - t AS d,\n    SUM(v) OVER (PARTITION BY pid ORDER BY t, id, l ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS x\n  FROM ev\n), lab AS (\n  SELECT seat, seat_s, seat_e, d, CASE WHEN x >= 204800000000000 THEN 'inference' WHEN x >= 10240000000000 THEN 'compaction' WHEN x >= 512000000000 THEN 'wait.slot' WHEN x >= 25600000000 THEN 'wait.pacing' WHEN x >= 1280000000 THEN 'wait.retry' WHEN x >= 64000000 THEN 'wait.room' WHEN x >= 3200000 THEN 'wait.user' WHEN x >= 160000 THEN 'wait.parent' WHEN x >= 8000 THEN 'tool' WHEN x >= 400 THEN 'command' WHEN x >= 20 THEN 'wait.child' WHEN x >= 1 THEN 'wait.work' ELSE '' END AS k FROM run\n)\nSELECT seat AS `Seat`, seat_e - seat_s AS `Wall clock`,\n  NULLIF(SUM(IF(k = 'inference', d, 0)), 0) AS `Inference`, NULLIF(SUM(IF(k = 'compaction', d, 0)), 0) AS `Compaction`, NULLIF(SUM(IF(k = 'wait.slot', d, 0)), 0) AS `Model slot`, NULLIF(SUM(IF(k = 'wait.pacing', d, 0)), 0) AS `Pacing`, NULLIF(SUM(IF(k = 'wait.retry', d, 0)), 0) AS `Retry delay`, NULLIF(SUM(IF(k = 'wait.room', d, 0)), 0) AS `Cluster room`, NULLIF(SUM(IF(k = 'wait.user', d, 0)), 0) AS `You`, NULLIF(SUM(IF(k = 'wait.parent', d, 0)), 0) AS `Parent`, NULLIF(SUM(IF(k = 'tool', d, 0)), 0) AS `Tools`, NULLIF(SUM(IF(k = 'command', d, 0)), 0) AS `Command`, NULLIF(SUM(IF(k = 'wait.child', d, 0)), 0) AS `Child`, NULLIF(SUM(IF(k = 'wait.work', d, 0)), 0) AS `More work`,\n  seat_e - seat_s - SUM(IF(k <> '', d, 0)) AS `Not recorded`\nFROM lab GROUP BY seat, seat_s, seat_e ORDER BY seat_s"
+        },
+        {
+          "refId": "TOTALS",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "sql",
+          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS owseat_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, owseat_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s, named.e AS seat_e FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\nSELECT seat AS `Seat`, SUM(d) AS `All together`,\n  NULLIF(SUM(IF(kind = 'inference', d, 0)), 0) AS `Inference`, NULLIF(SUM(IF(kind = 'compaction', d, 0)), 0) AS `Compaction`, NULLIF(SUM(IF(kind = 'wait.slot', d, 0)), 0) AS `Model slot`, NULLIF(SUM(IF(kind = 'wait.pacing', d, 0)), 0) AS `Pacing`, NULLIF(SUM(IF(kind = 'wait.retry', d, 0)), 0) AS `Retry delay`, NULLIF(SUM(IF(kind = 'wait.room', d, 0)), 0) AS `Cluster room`, NULLIF(SUM(IF(kind = 'wait.user', d, 0)), 0) AS `You`, NULLIF(SUM(IF(kind = 'wait.parent', d, 0)), 0) AS `Parent`, NULLIF(SUM(IF(kind = 'tool', d, 0)), 0) AS `Tools`, NULLIF(SUM(IF(kind = 'command', d, 0)), 0) AS `Command`, NULLIF(SUM(IF(kind = 'wait.child', d, 0)), 0) AS `Child`, NULLIF(SUM(IF(kind = 'wait.work', d, 0)), 0) AS `More work`\nFROM w GROUP BY seat, seat_s ORDER BY seat_s"
         },
         {
           "refId": "COMMANDS",
@@ -1780,7 +2698,7 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS own_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, own_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\nSELECT CAST(FROM_UNIXTIME(s / 1000) AS DATETIME) AS `Started`, seat AS `Seat`, cmd AS `Kind`, REPLACE(txt, '\n', ' ') AS `Command`, d AS `Length`, code AS `Exit code`\nFROM w WHERE op = 'command' ORDER BY s DESC"
+          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS owseat_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, owseat_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s, named.e AS seat_e FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\nSELECT CAST(FROM_UNIXTIME(s / 1000) AS DATETIME) AS `Started`, seat AS `Seat`, cmd AS `Kind`, REPLACE(txt, '\n', ' ') AS `Command`, d AS `Length`, code AS `Exit code`\nFROM w WHERE op = 'command' ORDER BY s DESC"
         },
         {
           "refId": "COMMAND_KINDS",
@@ -1789,7 +2707,7 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS own_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, own_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\nSELECT cmd AS `Kind`, SUM(d) AS `Total`, COUNT(*) AS `Runs`,\n  SUM(IF(code NOT IN ('', '0'), 1, 0)) AS `Failed`, MAX(d) AS `Longest`\nFROM w WHERE op = 'command' GROUP BY cmd ORDER BY 2 DESC"
+          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS owseat_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, owseat_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s, named.e AS seat_e FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\nSELECT cmd AS `Kind`, SUM(d) AS `Total`, COUNT(*) AS `Runs`,\n  SUM(IF(code NOT IN ('', '0'), 1, 0)) AS `Failed`, MAX(d) AS `Longest`\nFROM w WHERE op = 'command' GROUP BY cmd ORDER BY 2 DESC"
         },
         {
           "refId": "TOOLS",
@@ -1798,7 +2716,7 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS own_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, own_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\nSELECT tool AS `Tool`, COUNT(*) AS `Calls`, SUM(d) AS `Total`, MAX(d) AS `Longest`\nFROM w WHERE op = 'tool' GROUP BY tool ORDER BY 2 DESC"
+          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS owseat_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, owseat_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s, named.e AS seat_e FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\nSELECT tool AS `Tool`, COUNT(*) AS `Calls`, SUM(d) AS `Total`, MAX(d) AS `Longest`\nFROM w WHERE op = 'tool' GROUP BY tool ORDER BY 2 DESC"
         },
         {
           "refId": "MODELS",
@@ -1807,7 +2725,7 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS own_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, own_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\nSELECT model AS `Model`, COUNT(*) AS `Calls`, SUM(d) AS `Total`, AVG(d) AS `Average`, MAX(d) AS `Longest`,\n  SUM(CAST(tin AS DOUBLE)) AS `New input`, SUM(CAST(tcache AS DOUBLE)) AS `Cached input`, SUM(CAST(tnew AS DOUBLE)) AS `Cache writes`,\n  SUM(CAST(tout AS DOUBLE)) AS `Output`, NULLIF(SUM(CAST(cost AS DOUBLE)), 0) AS `Cost`\nFROM w WHERE op = 'inference' GROUP BY model ORDER BY 3 DESC"
+          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS owseat_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, owseat_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s, named.e AS seat_e FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\nSELECT model AS `Model`, COUNT(*) AS `Calls`, SUM(d) AS `Total`, AVG(d) AS `Average`, MAX(d) AS `Longest`,\n  SUM(CAST(tin AS DOUBLE)) AS `New input`, SUM(CAST(tcache AS DOUBLE)) AS `Cached input`, SUM(CAST(tnew AS DOUBLE)) AS `Cache writes`,\n  SUM(CAST(tout AS DOUBLE)) AS `Output`, NULLIF(SUM(CAST(cost AS DOUBLE)), 0) AS `Cost`\nFROM w WHERE op = 'inference' GROUP BY model ORDER BY 3 DESC"
         },
         {
           "refId": "LONGEST",
@@ -1816,7 +2734,7 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS own_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, own_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\nSELECT CAST(FROM_UNIXTIME(s / 1000) AS DATETIME) AS `Started`, seat AS `Seat`,\n  CASE WHEN op = 'inference' THEN CONCAT('model call, ', tout, ' tokens out') WHEN op = 'command' THEN CONCAT(cmd, IF(txt = '', ' command', CONCAT(': ', REPLACE(txt, '\n', ' '))))\n    WHEN op = 'tool' THEN CONCAT('tool: ', tool) WHEN op = 'wait' THEN REPLACE(kind, 'wait.', 'waiting on ') ELSE op END AS `Step`,\n  d AS `Length`, IF(st = 2, CONCAT('error: ', msg), '') AS `Error`\nFROM w ORDER BY d DESC LIMIT 25"
+          "expression": "WITH sp AS (\n  SELECT a.spanID AS id, a.parentSpanID AS pid, a.operationName AS op, a.statusCode AS st, a.statusMessage AS msg,\n    a.startTime AS s, a.startTime + a.duration AS e, a.duration AS d,\n    MAX(IF(j.k = 'smelt.kind', j.v, '')) AS kind,\n    MAX(IF(j.k = 'smelt.persona', j.v, '')) AS persona,\n    MAX(IF(j.k = 'smelt.conversation_id', j.v, '')) AS conv,\n    MAX(IF(j.k = 'smelt.model', j.v, '')) AS model,\n    MAX(IF(j.k = 'smelt.command_kind', j.v, '')) AS cmd,\n    MAX(IF(j.k = 'smelt.command', j.v, '')) AS txt,\n    MAX(IF(j.k = 'smelt.exit_code', j.v, '')) AS code,\n    MAX(IF(j.k = 'gen_ai.tool.name', j.v, '')) AS tool,\n    MAX(IF(j.k = 'gen_ai.usage.input_tokens', j.v, '')) AS tin,\n    MAX(IF(j.k = 'gen_ai.usage.cache_read_input_tokens', j.v, '')) AS tcache,\n    MAX(IF(j.k = 'gen_ai.usage.cache_creation_input_tokens', j.v, '')) AS tnew,\n    MAX(IF(j.k = 'gen_ai.usage.output_tokens', j.v, '')) AS tout,\n    MAX(IF(j.k = 'smelt.cost_usd', j.v, '')) AS cost,\n    MAX(IF(j.k = 'smelt.sandbox.memory_request', j.v, '')) AS mem,\n    MAX(IF(j.k = 'smelt.sandbox.cpu_request', j.v, '')) AS cpu,\n    MAX(IF(j.k = 'smelt.sandbox.docker_memory_request', j.v, '')) AS dmem,\n    MAX(IF(j.k = 'smelt.sandbox.docker_cpu_request', j.v, '')) AS dcpu\n  FROM A a, JSON_TABLE(a.tags, '$[*]' COLUMNS (k VARCHAR(100) PATH '$.key', v VARCHAR(2000) PATH '$.value')) j\n  WHERE a.serviceName = 'smelt-agent'\n  GROUP BY a.spanID, a.parentSpanID, a.operationName, a.statusCode, a.statusMessage, a.startTime, a.duration\n), g AS (\n  SELECT IF(op = 'seat', id, pid) AS id, MAX(IF(op = 'seat', 1, 0)) AS done,\n    MAX(IF(op = 'seat', IF(persona = '', 'no persona', persona), '')) AS persona,\n    MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,\n    MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,\n    MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,\n    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS owseat_e, MAX(e) AS last_e\n  FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1\n), seat AS (\n  SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,\n    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, owseat_e, last_e) AS e, done\n  FROM g\n), named AS (\n  SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat\n), w AS (\n  SELECT sp.*, named.name AS seat, named.s AS seat_s, named.e AS seat_e FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'\n), lv AS (\n  SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4\n)\nSELECT CAST(FROM_UNIXTIME(s / 1000) AS DATETIME) AS `Started`, seat AS `Seat`,\n  CASE WHEN op = 'inference' THEN CONCAT('model call, ', tout, ' tokens out') WHEN op = 'command' THEN CONCAT(cmd, IF(txt = '', ' command', CONCAT(': ', REPLACE(txt, '\n', ' '))))\n    WHEN op = 'tool' THEN CONCAT('tool: ', tool) WHEN op = 'wait' THEN REPLACE(kind, 'wait.', 'waiting on ') ELSE op END AS `Step`,\n  d AS `Length`, IF(st = 2, CONCAT('error: ', msg), '') AS `Error`\nFROM w ORDER BY d DESC LIMIT 25"
         }
       ],
       "options": {},
@@ -1835,12 +2753,12 @@
     },
     {
       "type": "row",
-      "id": 17,
+      "id": 20,
       "title": "Turns and logs",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 89,
+        "y": 123,
         "w": 24,
         "h": 1
       },
@@ -1848,7 +2766,7 @@
     },
     {
       "type": "table",
-      "id": 18,
+      "id": 21,
       "title": "Turns",
       "description": "Each turn a seat took, newest first. Slot wait is time held for a free model slot; first text is how long until the first words. The span link opens that turn's own trace.",
       "datasource": {
@@ -1857,7 +2775,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 90,
+        "y": 124,
         "w": 24,
         "h": 9
       },
@@ -2013,7 +2931,7 @@
     },
     {
       "type": "logs",
-      "id": 19,
+      "id": 22,
       "title": "Server log for conversation $conversation",
       "description": "Pick a conversation in the Seats table.",
       "datasource": {
@@ -2022,7 +2940,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 99,
+        "y": 133,
         "w": 24,
         "h": 10
       },

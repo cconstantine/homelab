@@ -53,16 +53,16 @@ BASE = f"""WITH sp AS (
     MAX(IF(op = 'seat', conv, '')) AS conv, MAX(IF(op = 'seat', model, '')) AS own_model, MAX(model) AS any_model,
     MAX(IF(op = 'seat', mem, '')) AS mem, MAX(IF(op = 'seat', cpu, '')) AS cpu,
     MAX(IF(op = 'seat', dmem, '')) AS dmem, MAX(IF(op = 'seat', dcpu, '')) AS dcpu,
-    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS own_e, MAX(e) AS last_e
+    MAX(IF(op = 'seat', s, NULL)) AS own_s, MIN(s) AS first_s, MAX(IF(op = 'seat', e, NULL)) AS owseat_e, MAX(e) AS last_e
   FROM sp WHERE op = 'seat' OR pid <> '' GROUP BY 1
 ), seat AS (
   SELECT id, IF(done = 1, persona, 'running seat') AS persona, conv, IF(done = 1, own_model, any_model) AS model,
-    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, own_e, last_e) AS e, done
+    mem, cpu, dmem, dcpu, IF(done = 1, own_s, first_s) AS s, IF(done = 1, owseat_e, last_e) AS e, done
   FROM g
 ), named AS (
   SELECT seat.*, CONCAT(persona, ' ', ROW_NUMBER() OVER (PARTITION BY persona ORDER BY s)) AS name FROM seat
 ), w AS (
-  SELECT sp.*, named.name AS seat, named.s AS seat_s FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'
+  SELECT sp.*, named.name AS seat, named.s AS seat_s, named.e AS seat_e FROM sp JOIN named ON sp.pid = named.id WHERE sp.op <> 'seat'
 ), lv AS (
   SELECT 0 AS l UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
 )
@@ -101,7 +101,8 @@ TIMELINE = BASE + """, lane AS (
     CASE WHEN op = 'inference' THEN 'model'
       WHEN op = 'command' THEN cmd
       WHEN op = 'wait' THEN CASE kind WHEN 'wait.child' THEN 'waiting on a child' WHEN 'wait.parent' THEN 'waiting on its parent'
-        WHEN 'wait.user' THEN 'waiting on you' ELSE 'waiting for room' END
+        WHEN 'wait.user' THEN 'waiting on you' WHEN 'wait.room' THEN 'waiting for room'
+        WHEN 'wait.work' THEN 'waiting for more work' ELSE 'waiting to call the model' END
       ELSE op END AS state
   FROM w
 ), run AS (
@@ -135,14 +136,46 @@ SELECT level, value * 1000000 AS value, self * 1000000 AS self, label FROM node 
 
 SEATS = BASE + f"""SELECT n.name AS `Seat`, IF(n.done = 1, 'finished', 'running') AS `Status`, {DAY("n.s")} AS `Started`,
   n.e - n.s AS `Length`,
-  SUM(IF(w.op = 'inference', w.d, 0)) AS `Model`, NULLIF(SUM(IF(w.op = 'command', w.d, 0)), 0) AS `Commands`,
-  SUM(IF(w.op = 'tool', w.d, 0)) AS `Tools`, NULLIF(SUM(IF(w.op = 'wait', w.d, 0)), 0) AS `Waiting`,
   SUM(IF(w.op = 'inference', 1, 0)) AS `Calls`, SUM({NUM("w.tout")}) AS `Tokens out`, NULLIF(SUM({NUM("w.cost")}), 0) AS `Cost`,
   SUM(IF(w.op = 'compaction', 1, 0)) AS `Compacted`,
   n.model AS `Model name`, IF(n.mem = '', '', CONCAT(n.cpu, ' / ', n.mem)) AS `Sandbox`,
   IF(n.dmem = '', '', CONCAT(n.dcpu, ' / ', n.dmem)) AS `Docker`, n.conv AS `Conversation`
 FROM named n LEFT JOIN w ON w.pid = n.id
 GROUP BY n.name, n.done, n.s, n.e, n.model, n.mem, n.cpu, n.dmem, n.dcpu, n.conv ORDER BY n.s"""
+
+# What a seat can be doing or waiting for: (smelt.kind, column). First is what
+# counts when several happen at once, in WALL. smelt sends wait.slot, .pacing,
+# .retry and .work only from the build that added them (2027-01).
+PARTS = [("inference", "Inference"), ("compaction", "Compaction"), ("wait.slot", "Model slot"), ("wait.pacing", "Pacing"), ("wait.retry", "Retry delay"),
+         ("wait.room", "Cluster room"), ("wait.user", "You"), ("wait.parent", "Parent"), ("tool", "Tools"), ("command", "Command"),
+         ("wait.child", "Child"), ("wait.work", "More work")]
+
+# Each moment of a seat's life under one heading, so a row adds up to the seat's
+# length. A span adds 20^rank at its start and takes it away at its end; the
+# running sum's highest power of 20 is then the first of PARTS under way (fewer
+# than 20 of a kind run at once). One sum, not one per kind, to be quick. Not a
+# bigger base: SUM is a double, exact only up to 2^53.
+_RANK = [(20 ** (len(PARTS) - 1 - i), k, n) for i, (k, n) in enumerate(PARTS)]
+WALL = BASE + f""", ev AS (
+  SELECT pid, id, l, IF(l = 0, s, IF(e > seat_e, seat_e, e)) AS t,
+    IF(l = 0, 1, -1) * CASE kind {" ".join(f"WHEN '{k}' THEN {r}" for r, k, _ in _RANK)} ELSE 0 END AS v, seat, seat_s, seat_e
+  FROM w JOIN lv ON l < 2
+), run AS (
+  SELECT seat, seat_s, seat_e, LEAD(t) OVER (PARTITION BY pid ORDER BY t, id, l) - t AS d,
+    SUM(v) OVER (PARTITION BY pid ORDER BY t, id, l ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS x
+  FROM ev
+), lab AS (
+  SELECT seat, seat_s, seat_e, d, CASE {" ".join(f"WHEN x >= {r} THEN '{k}'" for r, k, _ in _RANK)} ELSE '' END AS k FROM run
+)
+SELECT seat AS `Seat`, seat_e - seat_s AS `Wall clock`,
+  {", ".join(f"NULLIF(SUM(IF(k = '{k}', d, 0)), 0) AS `{n}`" for k, n in PARTS)},
+  seat_e - seat_s - SUM(IF(k <> '', d, 0)) AS `Not recorded`
+FROM lab GROUP BY seat, seat_s, seat_e ORDER BY seat_s"""
+
+# The same kinds, each in full: they overlap, so a row can exceed the length.
+TOTALS = BASE + f"""SELECT seat AS `Seat`, SUM(d) AS `All together`,
+  {", ".join(f"NULLIF(SUM(IF(kind = '{k}', d, 0)), 0) AS `{n}`" for k, n in PARTS)}
+FROM w GROUP BY seat, seat_s ORDER BY seat_s"""
 
 COMMANDS = BASE + f"""SELECT {DAY("s")} AS `Started`, seat AS `Seat`, cmd AS `Kind`, {LINE} AS `Command`, d AS `Length`, code AS `Exit code`
 FROM w WHERE op = 'command' ORDER BY s DESC"""
@@ -166,4 +199,4 @@ LONGEST = BASE + f"""SELECT {DAY("s")} AS `Started`, seat AS `Seat`,
 FROM w ORDER BY d DESC LIMIT 25"""
 
 ALL = {k: v for k, v in globals().items() if k in
-       ("SUMMARY", "TIMELINE", "FLAME", "SEATS", "COMMANDS", "COMMAND_KINDS", "TOOLS", "MODELS", "LONGEST")}
+       ("SUMMARY", "TIMELINE", "FLAME", "SEATS", "WALL", "TOTALS", "COMMANDS", "COMMAND_KINDS", "TOOLS", "MODELS", "LONGEST")}
