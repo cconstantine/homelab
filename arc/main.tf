@@ -58,11 +58,18 @@ locals {
     # split is done.
     # browser went from 8Gi to 5Gi on 2026-12-30: over the 4 days to then its
     # dind peaked at 4.4GiB without page cache (9.4GiB working set).
+    # Its CPU request went from 3 to 2 on 2027-01-01, to fit more of them: over
+    # the 12 hours to then its dinds averaged under 2 cores each, with 5-minute
+    # peaks of 3-4.
     # No CPU limit: a cold build uses every idle core.
     #
     # Runners exist only while jobs run (min 0), so the reservations are
-    # held only then; a job waits about a minute for its pod. Up to three per
-    # job, so three PRs can build at once (2026-11-25; was two). Runners
+    # held only then; a job waits about a minute for its pod. Up to five per
+    # job, so five PRs can build at once (2027-01-01; was three, and the
+    # server set was at its max most of the day). That's a ceiling: with five
+    # server runners up there's room to reserve for only some of the browser
+    # ones, fewer when dev sandboxes are busy, and the rest wait for room. Keep
+    # each max at 10 or under: nested_dockerd has 10 slots per node. Runners
     # prefer a node with no other (podAntiAffinity below) but share one when
     # they must, each in a slot of its own (see nested_dockerd): two dockerds
     # can't share a directory. A second runner of one set on a node uses
@@ -90,7 +97,7 @@ locals {
         # ryzen only when the others are full: see avoid.
         nodes = ["homelab", "system76", "cachyos-x8664", "framework", "ryzen"]
         avoid = ["ryzen"]
-        max   = 3
+        max   = 5
         dir   = "/var/lib/arc-runner-smelt"
         resources = {
           requests = { cpu = "5", memory = "16Gi" }
@@ -101,50 +108,11 @@ locals {
         platform = "amd64"
         nodes    = ["homelab", "system76", "cachyos-x8664", "framework", "ryzen"]
         avoid    = ["ryzen"]
-        max      = 3
+        max      = 5
         dir      = "/var/lib/arc-runner-smelt-browser"
         resources = {
-          requests = { cpu = "3", memory = "5Gi" }
+          requests = { cpu = "2", memory = "5Gi" }
           limits   = { memory = "16Gi" }
-        }
-      }
-      # The per-crate jobs (ci.yml's `crate` matrix), which build and test one
-      # crate; scripts/ci-changes-scan picks a crate's class. Measured per
-      # crate on 2026-12-31: a cold build without sccache at
-      # CARGO_BUILD_JOBS=4, then its tests, memory without page cache and
-      # with the job's Postgres (and k3s where it has one):
-      # - small, 12 crates: 1.3GiB at most, no k3s.
-      # - medium, the other 12: 2.3-3.2GiB for most, 4.5GiB for smelt-turn
-      #   and 5.8GiB for smelt-sandbox with its k3s.
-      # Requests cover that and dockerd; the limits leave room for the page
-      # cache. The builds average 2-3.5 cores and most tests about one, and
-      # there's no CPU limit, so the CPU requests are only a floor.
-      # Up to 8 small and 7 medium (2027-01-01; was 5 each): with the first
-      # run's five of each going, the nodes had CPU and memory left to reserve
-      # for about that many more. Keep each max at 10 or under: nested_dockerd
-      # has 10 slots per node.
-      # Each dir is inside smelt-amd64's, so on homelab it's on the same bind
-      # mount and needs nothing set up by hand.
-      "smelt-amd64-small" = {
-        platform = "amd64"
-        nodes    = ["homelab", "system76", "cachyos-x8664", "framework", "ryzen"]
-        avoid    = ["ryzen"]
-        max      = 8
-        dir      = "/var/lib/arc-runner-smelt/small"
-        resources = {
-          requests = { cpu = "1", memory = "2Gi" }
-          limits   = { memory = "6Gi" }
-        }
-      }
-      "smelt-amd64-medium" = {
-        platform = "amd64"
-        nodes    = ["homelab", "system76", "cachyos-x8664", "framework", "ryzen"]
-        avoid    = ["ryzen"]
-        max      = 7
-        dir      = "/var/lib/arc-runner-smelt/medium"
-        resources = {
-          requests = { cpu = "2", memory = "6Gi" }
-          limits   = { memory = "12Gi" }
         }
       }
       } : name => {
