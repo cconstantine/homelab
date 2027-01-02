@@ -5,6 +5,15 @@ locals {
     armv7 = "arm64"
   }
 
+  # No runner goes on ryzen (2027-01-01): it runs Glimmer (ai/llama_cpp.tf),
+  # which slows down when its CPU is busy. Every runner set's node affinity
+  # has this.
+  runner_not_on_ryzen = {
+    key      = "kubernetes.io/hostname"
+    operator = "NotIn"
+    values   = ["ryzen"]
+  }
+
   runner_targets = merge(
     { for p in var.runner_platforms : p => {
       github_config_url    = "https://github.com/twinkle-astronomy/srvr"
@@ -83,10 +92,7 @@ locals {
     # cross-compiles its arm64 legs on these amd64 sets. The native
     # arc-runner-smelt-arm64 set on xavier-vm (SME-747) went with it.
     #
-    # avoid lists nodes a runner goes to only when the rest are full: ryzen
-    # runs Glimmer (ai/llama_cpp.tf), which slows down when its CPU is busy.
-    #
-    # Every entry spells out platform, nodes, avoid, max and dir: the map's entries
+    # Every entry spells out platform, nodes, max and dir: the map's entries
     # are unified to one object type, so a key left out arrives as null.
     { for name, r in {
       "smelt-amd64" = {
@@ -94,9 +100,7 @@ locals {
         # framework is the laptop, which leaves the network: a job running
         # there then just fails and can be re-run. Its first run there, and
         # each after it's been away a while, starts with a cold cache.
-        # ryzen only when the others are full: see avoid.
-        nodes = ["homelab", "system76", "cachyos-x8664", "framework", "ryzen"]
-        avoid = ["ryzen"]
+        nodes = ["homelab", "system76", "cachyos-x8664", "framework"]
         max   = 5
         dir   = "/var/lib/arc-runner-smelt"
         resources = {
@@ -106,8 +110,7 @@ locals {
       }
       "smelt-amd64-browser" = {
         platform = "amd64"
-        nodes    = ["homelab", "system76", "cachyos-x8664", "framework", "ryzen"]
-        avoid    = ["ryzen"]
+        nodes    = ["homelab", "system76", "cachyos-x8664", "framework"]
         max      = 5
         dir      = "/var/lib/arc-runner-smelt-browser"
         resources = {
@@ -121,7 +124,6 @@ locals {
       platform             = r.platform
       host_storage = {
         nodes = r.nodes
-        avoid = r.avoid
         path  = r.dir
       }
       dind_resources = r.resources
@@ -329,31 +331,21 @@ resource "helm_release" "arc_runner_set" {
         nodeSelector = {
           "kubernetes.io/arch" = local.runner_node_arch[each.value.platform]
         }
-        # Only nodes that keep a copy of the cache (host_storage.nodes).
-        affinity = each.value.host_storage == null ? null : {
+        # Never ryzen, and with host_storage only nodes that keep a copy of the
+        # cache (host_storage.nodes).
+        affinity = merge({
           nodeAffinity = {
             requiredDuringSchedulingIgnoredDuringExecution = {
               nodeSelectorTerms = [{
-                matchExpressions = [{
+                matchExpressions = concat([local.runner_not_on_ryzen], each.value.host_storage == null ? [] : [{
                   key      = "kubernetes.io/hostname"
                   operator = "In"
                   values   = each.value.host_storage.nodes
-                }]
+                }])
               }]
             }
-            # Elsewhere when there's room (host_storage.avoid). None when
-            # empty: a NotIn with no values is refused.
-            preferredDuringSchedulingIgnoredDuringExecution = [for avoid in [each.value.host_storage.avoid] : {
-              weight = 100
-              preference = {
-                matchExpressions = [{
-                  key      = "kubernetes.io/hostname"
-                  operator = "NotIn"
-                  values   = avoid
-                }]
-              }
-            } if length(avoid) > 0]
           }
+          }, each.value.host_storage == null ? {} : {
           podAntiAffinity = {
             # Where there's room, not beside another host_storage runner, of
             # this set or another: each is cores and GiB of cargo, Postgres
@@ -374,7 +366,7 @@ resource "helm_release" "arc_runner_set" {
               }
             }]
           }
-        }
+        })
         initContainers = [
           {
             name    = "init-dind-externals"
@@ -521,6 +513,13 @@ resource "helm_release" "arc_runner_set_smelt_light" {
     template = {
       spec = {
         nodeSelector = { "kubernetes.io/arch" = "amd64" }
+        affinity = {
+          nodeAffinity = {
+            requiredDuringSchedulingIgnoredDuringExecution = {
+              nodeSelectorTerms = [{ matchExpressions = [local.runner_not_on_ryzen] }]
+            }
+          }
+        }
         containers = [{
           name    = "runner"
           image   = "ghcr.io/actions/actions-runner:latest"
